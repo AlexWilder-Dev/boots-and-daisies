@@ -251,7 +251,7 @@
           ln(P.upper) + ln(P.heel) + ln('M105 348 C150 352 214 340 268 292') + ln('M100 52 C124 42 150 64 176 70 C204 76 234 54 260 40') +
           ln('M122 96 C150 120 136 160 150 190 C162 220 150 262 130 290', 'stroke-dasharray=".02 .02"') +
           `</g>` +
-          `<text x="228" y="222" fill="currentColor" stroke="none" font-family="Cormorant Garamond, serif" font-style="italic" font-size="26">or</text>` +
+          `<text x="228" y="222" fill="currentColor" stroke="none" font-family="Fraunces, serif" font-style="italic" font-size="24">or</text>` +
           `<g transform="translate(222 130) scale(.52)" stroke-width="3.1">` +
           ln('M20 120 C18 90 30 60 60 54 L120 46 C140 70 170 84 210 92 C250 100 280 108 284 128 L284 136 L20 136Z') +
           ln('M20 124 L284 124') + ln('M82 62 L100 86 M102 58 L118 82 M122 56 L136 76') + ln('M150 108 C180 96 220 100 250 110') +
