@@ -22,7 +22,7 @@
   fill('[data-art="mark"]', BD.daisyLine({ sw: 4.5 }));
   fill('[data-art="ornament"]', BD.daisyLine({ sw: 3.5 }));
   fill('[data-art="loader-daisy"]', BD.daisy({ petals: 13, seed: 4, len: 66, width: 12, core: 20, veins: true, back: false }));
-  fill('[data-art="seal"]', BD.seal('SEE YOU TUESDAY · FULHAM PIER · '));
+  fill('[data-art="seal"]', BD.seal('SEE YOU TUESDAY · BOOTS AND DAISIES · '));
   ['river', 'duo', 'prints', 'record', 'hat'].forEach((k) => fill(`[data-art="${k}"]`, BD.line[k]()));
 
   /* ------------------------------------------------------------------------
@@ -155,7 +155,7 @@
   /* ------------------------------------------------------------------------
      1. HERO — the boot, and the bouquet that grows out of it
      ------------------------------------------------------------------------ */
-  function buildBouquet(target) {
+  function buildLockup(target) {
     const stems = [
       { s: [150, 170], e: [-8, -140], c: [120, -10], size: 64, seed: 3 },
       { s: [162, 170], e: [92, -300], c: [150, -120], size: 82, seed: 12 },
@@ -174,47 +174,43 @@
       stemSvg += `<path class="bq-stem" d="M${sx} ${sy} Q${cx} ${cy} ${ex} ${ey + st.size * 0.3}" />`;
       if (i < 5) {
         const lx = (sx + cx) / 2, ly = (sy + cy) / 2 - 10, side = ex < sx ? -1 : 1;
-        stemSvg += `<path class="bq-leaf" d="M${lx} ${ly} q${side * 30} -12 ${side * 52} -44 q${-side * 34} 4 ${-side * 52} 44z" />`;
+        stemSvg += `<path class="bq-leaf" fill="#6c7a45" stroke="none" d="M${lx} ${ly} q${side * 30} -12 ${side * 52} -44 q${-side * 34} 4 ${-side * 52} 44z" />`;
       }
       const d = BD.daisy({ seed: st.seed, petals: 19 + (i % 3) * 2, veins: st.size > 70 });
       heads += `<g class="bq-head" data-o="${order.indexOf(i)}" transform="translate(${ex} ${ey}) scale(${(st.size / 95).toFixed(3)})"><g class="bq-bloom">${strip(d)}</g></g>`;
     });
+    const k = 0.56; // bouquet scale inside the lockup
     target.innerHTML =
-      `<svg class="bouquet" viewBox="-60 -380 560 870">` +
+      `<svg viewBox="40 70 920 830" aria-hidden="true">` +
+      `<defs><path id="arcTop" d="M140 560 A360 360 0 0 1 860 560"/><path id="arcBottom" d="M170 530 A330 330 0 0 0 830 530"/></defs>` +
+      `<g transform="translate(${500 - 205 * k} ${215 + 380 * k}) scale(${k})">` +
       `<g class="bq-stems" fill="none" stroke="#5f6b3e" stroke-width="6.5" stroke-linecap="round">${stemSvg}</g>` +
       `<g class="bq-boot">${strip(BD.boot({ label: '' }))}</g>` +
-      `<g>${heads}</g></svg>`;
-    $$('.bq-leaf', target).forEach((l) => l.setAttribute('fill', '#6c7a45'));
-    $$('.bq-leaf', target).forEach((l) => l.setAttribute('stroke', 'none'));
+      `<g>${heads}</g></g>` +
+      `<text class="wm wm--top" font-size="126" letter-spacing="3" text-anchor="middle"><textPath href="#arcTop" startOffset="50%">BOOTS</textPath></text>` +
+      `<text class="wm wm--bottom" font-size="118" letter-spacing="22" text-anchor="middle"><textPath href="#arcBottom" startOffset="50%">DAISIES</textPath></text>` +
+      `<text class="wm wm--and" font-size="50" x="372" y="600" letter-spacing="2" text-anchor="middle">AND</text>` +
+      `</svg>`;
     return {
       boot: $('.bq-boot', target),
       stems: $$('.bq-stem', target),
       leaves: $$('.bq-leaf', target),
       blooms: $$('.bq-head', target).sort((a, b) => a.dataset.o - b.dataset.o).map((h) => $('.bq-bloom', h)),
+      words: $$('.wm', target),
     };
   }
 
-  const bouquet = buildBouquet($('.hero__bouquet'));
-  bouquet.stems.forEach((p) => {
+  const lockup = buildLockup($('.hero__lockup'));
+  lockup.stems.forEach((p) => {
     const L = p.getTotalLength();
     p.style.strokeDasharray = L;
     p.style.strokeDashoffset = L;
   });
-  gsap.set(bouquet.blooms, { scale: 0, rotation: -90, transformOrigin: '50% 50%' });
-  gsap.set(bouquet.leaves, { scale: 0, transformOrigin: '0% 100%' });
-  gsap.set(bouquet.boot, { y: 40, opacity: 0 });
-
-  const heroMeadow = new BD.Meadow($('.meadow--hero'), {
-    density: 0.55,
-    height: 0.9,
-    seed: 8,
-    greens: ['#6d7750', '#7c8659', '#5f6943', '#88916a'],
-    flowerScale: 0.8,
-  });
-  const heroChars = $$('.hero__title [data-split]').flatMap(splitChars);
-  gsap.set(heroChars, { yPercent: 110 });
-  gsap.set('.hero__amp', { opacity: 0, scale: 0.8 });
-  gsap.set(['.hero__kicker', '.hero__copy', '.hero__aside', '.hero__scroll'], { opacity: 0, y: 16 });
+  gsap.set(lockup.blooms, { scale: 0, rotation: -90, transformOrigin: '50% 50%' });
+  gsap.set(lockup.leaves, { scale: 0, transformOrigin: '0% 100%' });
+  gsap.set(lockup.boot, { y: 40, opacity: 0 });
+  gsap.set(lockup.words, { strokeDasharray: 6000, strokeDashoffset: 6000, fillOpacity: 0 });
+  gsap.set(['.hero__left', '.hero__aside', '.hero__scroll'], { opacity: 0, y: 16 });
 
   let heroPlayed = false;
   function heroIntro() {
@@ -224,46 +220,38 @@
     if (lenis) lenis.start();
 
     if (reduce) {
-      gsap.set(heroChars, { yPercent: 0 });
-      gsap.set('.hero__amp', { opacity: 1, scale: 1 });
-      gsap.set(['.hero__kicker', '.hero__copy', '.hero__aside', '.hero__scroll'], { opacity: 1, y: 0 });
-      gsap.set(bouquet.boot, { y: 0, opacity: 1 });
-      bouquet.stems.forEach((s) => (s.style.strokeDashoffset = 0));
-      gsap.set([...bouquet.blooms, ...bouquet.leaves], { scale: 1, rotation: 0 });
-      heroMeadow.ready.then(() => heroMeadow.grown());
+      gsap.set(lockup.words, { strokeDashoffset: 0, fillOpacity: 1 });
+      gsap.set(['.hero__left', '.hero__aside', '.hero__scroll'], { opacity: 1, y: 0 });
+      gsap.set(lockup.boot, { y: 0, opacity: 1 });
+      lockup.stems.forEach((s) => (s.style.strokeDashoffset = 0));
+      gsap.set([...lockup.blooms, ...lockup.leaves], { scale: 1, rotation: 0 });
       ScrollTrigger.refresh();
       return;
     }
 
     const tl = gsap.timeline();
-    tl.to(heroChars, { yPercent: 0, duration: 1.6, ease: 'expo.out', stagger: 0.04 }, 0.1)
-      .to('.hero__amp', { opacity: 1, scale: 1, duration: 1.6, ease: 'expo.out' }, 0.45)
-      .to('.hero__kicker', { opacity: 1, y: 0, duration: 1.2 }, 0.3)
-      .to(bouquet.boot, { y: 0, opacity: 1, duration: 1.6, ease: 'expo.out' }, 0.5);
-    bouquet.stems.forEach((s, i) => tl.to(s, { strokeDashoffset: 0, duration: 1.6, ease: 'power2.inOut' }, 1 + i * 0.1));
-    tl.to(bouquet.leaves, { scale: 1, duration: 1.2, stagger: 0.08, ease: 'back.out(1.4)' }, 1.7);
-    bouquet.blooms.forEach((b, i) => {
+    /* the lettering is inked in, then filled with colour */
+    tl.to(lockup.words, { strokeDashoffset: 0, duration: 2.2, ease: 'power2.inOut', stagger: 0.25 }, 0.1)
+      .to(lockup.words, { fillOpacity: 1, duration: 1.2, ease: 'power1.out', stagger: 0.25 }, 1.1)
+      .to(lockup.boot, { y: 0, opacity: 1, duration: 1.6, ease: 'expo.out' }, 0.35);
+    lockup.stems.forEach((s, i) => tl.to(s, { strokeDashoffset: 0, duration: 1.6, ease: 'power2.inOut' }, 0.9 + i * 0.1));
+    tl.to(lockup.leaves, { scale: 1, duration: 1.2, stagger: 0.08, ease: 'back.out(1.4)' }, 1.6);
+    lockup.blooms.forEach((b, i) => {
       tl.to(b, {
         scale: 1,
         rotation: 0,
         duration: 1.5,
         ease: 'expo.out',
-        onComplete: () => {
-          if (reduce) return;
-          gsap.to(b, { rotation: gsap.utils.random([-4, 4]), x: gsap.utils.random(-3, 3), duration: gsap.utils.random(2.6, 4), ease: 'sine.inOut', yoyo: true, repeat: -1 });
-        },
-      }, 2 + i * 0.14);
+        onComplete: () => gsap.to(b, { rotation: gsap.utils.random([-4, 4]), x: gsap.utils.random(-3, 3), duration: gsap.utils.random(2.6, 4), ease: 'sine.inOut', yoyo: true, repeat: -1 }),
+      }, 1.9 + i * 0.14);
     });
-    tl.to(['.hero__copy', '.hero__aside', '.hero__scroll'], { opacity: 1, y: 0, duration: 1.2, stagger: 0.12 }, 2.3)
-      .add(() => heroMeadow.ready.then(() => heroMeadow.grow()), 1.2);
+    tl.to(['.hero__left', '.hero__aside', '.hero__scroll'], { opacity: 1, y: 0, duration: 1.2, stagger: 0.12 }, 2.2);
     ScrollTrigger.refresh();
   }
 
   gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } })
-    .to('.hero__head', { yPercent: -40, opacity: 0, ease: 'none' }, 0)
-    .to(['.hero__copy', '.hero__aside', '.hero__scroll'], { opacity: 0, y: -30, ease: 'none' }, 0)
-    .to('.hero__bouquet', { yPercent: 10, scale: 0.94, ease: 'none' }, 0)
-    .to('.meadow--hero', { yPercent: 18, ease: 'none' }, 0);
+    .to('.hero__lockup', { yPercent: -8, scale: 0.92, opacity: 0.2, ease: 'none' }, 0)
+    .to(['.hero__left', '.hero__aside', '.hero__scroll'], { opacity: 0, y: -30, ease: 'none' }, 0);
 
   /* ------------------------------------------------------------------------
      2. THE CLASS — words come into focus as you read
@@ -438,7 +426,7 @@
         : '';
       petalsSvg +=
         `<g class="petal${labelled ? ' petal--label' : ''}"><g transform="rotate(${a})"><path d="${BD.petalPath(core, L, labelled ? W : W * 0.9)}" stroke="rgba(34,28,23,.07)" stroke-width="1"/>` +
-        `<path d="M0 ${-core - 8} L0 ${-core - L * 0.86}" stroke="#e8dcc4" stroke-width="1.2" fill="none" stroke-linecap="round" opacity=".7"/>${label}</g></g>`;
+        `<path d="M0 ${-core - 8} L0 ${-core - L * 0.86}" stroke="#efd0dd" stroke-width="1.2" fill="none" stroke-linecap="round" opacity=".7"/>${label}</g></g>`;
     }
     let dots = '';
     const Nd = 230;
@@ -449,16 +437,16 @@
     }
     $('.love__daisy').innerHTML =
       `<svg viewBox="${-R} ${-R} ${R * 2} ${R * 2}">` +
-      `<defs><radialGradient id="lovePetal" cx="0" cy="0" r="${core + len}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#e6dcc6"/><stop offset=".36" stop-color="#fdfaf3"/><stop offset="1" stop-color="#fbf7ef"/></radialGradient>` +
-      `<radialGradient id="loveCore" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#f4d888"/><stop offset=".55" stop-color="#e3b040"/><stop offset="1" stop-color="#bf7f1c"/></radialGradient></defs>` +
+      `<defs><radialGradient id="lovePetal" cx="0" cy="0" r="${core + len}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ecc2d3"/><stop offset=".38" stop-color="#fcf2f6"/><stop offset="1" stop-color="#fdf7f9"/></radialGradient>` +
+      `<radialGradient id="loveCore" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#f7c3d8"/><stop offset=".55" stop-color="#e58ab0"/><stop offset="1" stop-color="#b14f84"/></radialGradient></defs>` +
       `<g fill="url(#lovePetal)">${petalsSvg}</g>` +
-      `<circle r="${core + 5}" fill="rgba(80,55,20,.1)"/><circle r="${core}" fill="url(#loveCore)"/><g fill="#8a5212" opacity=".32">${dots}</g></svg>`;
+      `<circle r="${core + 5}" fill="rgba(120,40,90,.1)"/><circle r="${core}" fill="url(#loveCore)"/><g fill="#7d2f5d" opacity=".3">${dots}</g></svg>`;
 
     const labelled = $$('.love__daisy .petal--label');
     const daisy = $('.love__daisy');
     const meter = $('.love__meter span');
     const rotFor = (i) => -90 - i * 40;
-    const ON = '#f3e6c6';
+    const ON = '#f3d2e1';
     let current = 0;
     const paint = (i, on) => {
       $$('path', labelled[i])[0].setAttribute('fill', on ? ON : 'url(#lovePetal)');
@@ -517,8 +505,8 @@
     const dist = () => Math.max(0, track.scrollWidth - window.innerWidth);
     const scrollLen = () => dist() * 1.15;
     const fmt = (p) => {
-      const mins = Math.round(15 + 75 * p);
-      return `${6 + Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}`;
+      const mins = Math.round(30 + 75 * p);
+      return `${7 + Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}`;
     };
     let lastClock = '';
     const move = gsap.to(track, {
@@ -532,8 +520,8 @@
     });
 
     gsap.timeline({ scrollTrigger: { trigger: '.tuesday', start: 'top top', end: () => '+=' + scrollLen(), scrub: 0.8, invalidateOnRefresh: true } })
-      .to(pin, { keyframes: { backgroundColor: ['#f2ede3', '#efe2cc', '#e3c7a9', '#c49d8c', '#7a6470', '#372d34', '#1b1714'], easeEach: 'none' }, ease: 'none', duration: 1 }, 0)
-      .to(pin, { color: '#ede5d6', duration: 0.05, ease: 'none' }, 0.64)
+      .to(pin, { keyframes: { backgroundColor: ['#f4f1ea', '#f3e5e4', '#ecccd6', '#c99abb', '#7e5276', '#3a2538', '#24172a'], easeEach: 'none' }, ease: 'none', duration: 1 }, 0)
+      .to(pin, { color: '#f3ebee', duration: 0.05, ease: 'none' }, 0.62)
       .to(sun, { top: '130%', left: '44%', duration: 1, ease: 'power1.in' }, 0)
       .to('.tuesday__sun-red', { opacity: 1, duration: 0.6, ease: 'none' }, 0.15)
       .to(stars, { opacity: 1, duration: 0.3, ease: 'none' }, 0.7)
@@ -612,8 +600,9 @@
     gsap.set(chars, { yPercent: 110 });
     ScrollTrigger.create({ trigger: '.visit__title', start: 'top 85%', once: true, onEnter: () => rise(chars, { stagger: 0.05 }) });
 
-    const card = $('.card');
+    const card = $$('.card');
     gsap.fromTo(card, { rotationX: 16, y: 90, opacity: 0, transformOrigin: '50% 100%' }, {
+      stagger: 0.08,
       rotationX: 0,
       y: 0,
       opacity: 1,
@@ -631,16 +620,18 @@
     });
 
     if (fine) {
-      const rx = gsap.quickTo(card, 'rotationY', { duration: 1, ease: 'power3' });
-      const ry = gsap.quickTo(card, 'rotationX', { duration: 1, ease: 'power3' });
-      card.addEventListener('pointermove', (e) => {
-        const r = card.getBoundingClientRect();
-        rx(((e.clientX - r.left) / r.width - 0.5) * 5);
-        ry(-((e.clientY - r.top) / r.height - 0.5) * 5);
-      });
-      card.addEventListener('pointerleave', () => {
-        rx(0);
-        ry(0);
+      card.forEach((c) => {
+        const rx = gsap.quickTo(c, 'rotationY', { duration: 1, ease: 'power3' });
+        const ry = gsap.quickTo(c, 'rotationX', { duration: 1, ease: 'power3' });
+        c.addEventListener('pointermove', (e) => {
+          const r = c.getBoundingClientRect();
+          rx(((e.clientX - r.left) / r.width - 0.5) * 5);
+          ry(-((e.clientY - r.top) / r.height - 0.5) * 5);
+        });
+        c.addEventListener('pointerleave', () => {
+          rx(0);
+          ry(0);
+        });
       });
     }
 
@@ -680,6 +671,19 @@
      ------------------------------------------------------------------------ */
   (function nav() {
     const navEl = $('.nav');
+    const dark = (on) => navEl.classList.toggle('is-dark', on);
+    ['.hoedown', '.footer'].forEach((sel) =>
+      ScrollTrigger.create({ trigger: sel, start: 'top 40px', end: 'bottom 40px', onToggle: (st) => dark(st.isActive) })
+    );
+    const tue = ScrollTrigger.getAll().find((st) => st.pin === $('.tuesday__pin'));
+    if (tue) {
+      ScrollTrigger.create({
+        trigger: '.tuesday',
+        start: () => tue.start + (tue.end - tue.start) * 0.62,
+        end: () => tue.end + window.innerHeight,
+        onToggle: (st) => dark(st.isActive),
+      });
+    }
     let lastY = 0;
     ScrollTrigger.create({
       start: 0,

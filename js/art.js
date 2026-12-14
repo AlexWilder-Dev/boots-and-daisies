@@ -42,10 +42,12 @@
       len = 70,
       width = 9.5,
       core = 19,
-      petal = '#fffdf7',
-      shade = '#eee3cb',
-      center = '#e9b940',
-      centerDark = '#c4851c',
+      petal = '#fcf1f5',
+      shade = '#edc3d4',
+      center = '#e58ab0',
+      centerDark = '#b14f84',
+      centerLight = '#f7c3d8',
+      dotColor = '#7d2f5d',
       veins = false,
       back = true,
       cls = '',
@@ -88,13 +90,13 @@
       `<defs>` +
       `<radialGradient id="${id}p" cx="0" cy="0" r="${core + len}" gradientUnits="userSpaceOnUse">` +
       `<stop offset="0" stop-color="${shade}"/><stop offset=".42" stop-color="${petal}"/><stop offset="1" stop-color="${petal}"/></radialGradient>` +
-      `<radialGradient id="${id}c" cx="-.25" cy="-.3" r="1.2"><stop offset="0" stop-color="#f6da8a"/><stop offset=".5" stop-color="${center}"/><stop offset="1" stop-color="${centerDark}"/></radialGradient>` +
+      `<radialGradient id="${id}c" cx="-.25" cy="-.3" r="1.2"><stop offset="0" stop-color="${centerLight}"/><stop offset=".5" stop-color="${center}"/><stop offset="1" stop-color="${centerDark}"/></radialGradient>` +
       `</defs>` +
       (back ? `<g class="petals-back" fill="${shade}" opacity=".75">${backLayer}</g>` : '') +
       `<g class="petals" fill="url(#${id}p)">${front}</g>` +
       `<g class="core"><circle r="${f(core + 2.5)}" fill="rgba(90,50,10,.12)"/>` +
       `<circle r="${core}" fill="url(#${id}c)"/>` +
-      `<g fill="#8f5512" opacity=".34">${dots}</g>` +
+      `<g fill="${dotColor}" opacity=".3">${dots}</g>` +
       `<circle r="${f(core * 0.92)}" fill="none" stroke="#fff3c4" stroke-opacity=".35" stroke-width="1"/></g>` +
       `</svg>`
     );
@@ -138,11 +140,11 @@
 
   BD.boot = function (o = {}) {
     const {
-      leather = '#a9653a',
-      light = '#c98c5a',
-      dark = '#64341a',
-      trim = '#3a2114',
-      stitch = '#efdcb8',
+      leather = '#a9528f',
+      light = '#c97fb6',
+      dark = '#6a305d',
+      trim = '#4a2142',
+      stitch = '#f6d9e6',
       cls = '',
       inlay = true,
       label = 'A tan cowboy boot',
@@ -151,8 +153,8 @@
     const P = BD.bootPaths;
     const inlayDaisy = inlay
       ? `<g transform="translate(182 178)">` +
-        Array.from({ length: 12 }, (_, i) => `<ellipse cx="0" cy="-23" rx="7" ry="17" transform="rotate(${i * 30})" fill="#f6eedf" stroke="${trim}" stroke-width="1.2"/>`).join('') +
-        `<circle r="11" fill="#d9a63a" stroke="${trim}" stroke-width="1.2"/></g>`
+        Array.from({ length: 12 }, (_, i) => `<ellipse cx="0" cy="-23" rx="7" ry="17" transform="rotate(${i * 30})" fill="#fbe9f0" stroke="${trim}" stroke-width="1.2"/>`).join('') +
+        `<circle r="11" fill="#e58ab0" stroke="${trim}" stroke-width="1.2"/></g>`
       : '';
     return (
       `<svg class="boot ${cls}" viewBox="0 0 430 480" role="img" aria-label="${label}">` +
@@ -304,7 +306,7 @@
 
   /* A pressed leather seal with circular lettering */
   BD.seal = function (text, o = {}) {
-    const { fill = '#9a5a30', ink = '#f3e9d8', id = 'seal' + ++uid } = o;
+    const { fill = '#a9528f', ink = '#fbeef4', id = 'seal' + ++uid } = o;
     let petals = '';
     for (let i = 0; i < 12; i++) petals += `<ellipse cx="0" cy="-20" rx="5.5" ry="13" transform="rotate(${i * 30})"/>`;
     return (

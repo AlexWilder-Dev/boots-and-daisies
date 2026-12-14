@@ -171,7 +171,7 @@
         lon: Math.random() * TAU,
         y: Math.random(),
         size: 3 + Math.random() * 9,
-        hue: ['255,236,204', '255,221,170', '255,246,230'][(Math.random() * 3) | 0],
+        hue: ['255,226,238', '255,228,204', '255,246,240'][(Math.random() * 3) | 0],
         daisy: Math.random() < 0.25,
       }));
       this.resize();
@@ -245,14 +245,14 @@
 
       /* glow */
       const glow = ctx.createRadialGradient(cx, cy, R * 0.6, cx, cy, R * 2.4);
-      glow.addColorStop(0, 'rgba(255,214,160,.16)');
-      glow.addColorStop(1, 'rgba(255,214,160,0)');
+      glow.addColorStop(0, 'rgba(255,200,230,.16)');
+      glow.addColorStop(1, 'rgba(255,200,230,0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
       ctx.arc(cx, cy, R * 2.4, 0, TAU);
       ctx.fill();
 
-      ctx.fillStyle = '#16120f';
+      ctx.fillStyle = '#1a1020';
       ctx.beginPath();
       ctx.arc(cx, cy, R, 0, TAU);
       ctx.fill();
@@ -277,7 +277,7 @@
         let light = 14 + d * d * 66 + z * 10 + tile.seed * 8;
         const sparkle = ((tile.seed * 997 + frame) % 29) < 1 && d > 0.5;
         if (sparkle) light = 96;
-        ctx.fillStyle = `hsl(36, ${sparkle ? 40 : 10 + d * 18}%, ${Math.min(light, 96)}%)`;
+        ctx.fillStyle = `hsl(322, ${sparkle ? 40 : 8 + d * 16}%, ${Math.min(light, 96)}%)`;
         ctx.beginPath();
         ctx.moveTo(p0[0], p0[1]);
         ctx.lineTo(p1[0], p1[1]);
