@@ -718,14 +718,12 @@ em { font-variation-settings: 'SOFT' 100, 'WONK' 0; }
   position: relative;
   z-index: 3;
   display: grid;
-  grid-template-columns: 1.5fr 1fr auto;
+  grid-template-columns: 1fr auto;
   align-items: center;
   gap: 1.5rem;
   padding: 1.8rem var(--pad);
   border-top: 1px solid rgba(243, 235, 238, 0.12);
 }
-.footer__love { font-style: italic; font-size: 1.15rem; color: rgba(243, 235, 238, 0.8); }
-.footer__love em { color: var(--orchid-light); }
 .footer__meta { color: rgba(243, 235, 238, 0.45); }
 .footer__top-link { color: var(--cream); }
 

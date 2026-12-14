@@ -27,9 +27,11 @@ The design follows Daisy's existing branding:
 | **A Tuesday in Fulham** | A sideways scroll through class night. Ink drawings draw themselves while the clock runs from 7:30 to 8:45 and the light fades to a plum night. |
 | **Hoedown** | Warm festoon lights and a slowly turning mirror ball. |
 | **Saddle up** | Two class cards (the Tuesday class and Boots and Babies), Bookwhen booking, directions and FAQs. |
-| **Footer** | Daisies by night, her links and a note for Daisy. |
+| **Footer** | Daisies by night and her links. |
 
 Petals drift with your scroll speed, and clicking anywhere lets a few more go.
+
+**Scroll control.** The pinned scenes (the class intro, the grapevine, the turning daisy and the Tuesday timeline) are made of beats. Inside them, one swipe or wheel gesture moves at most one beat; keep pushing and it lets you through after about a second. When you stop scrolling, the page settles on the beat you were heading for. Arrow keys, Page Up/Down and space step beat by beat. Everywhere else scrolls freely.
 
 ## Changing the details
 
@@ -39,7 +41,6 @@ All the words are in **`index.html`**. The class details came from Daisy's Bookw
 - **Tuesday class**: `7.45`, `£9`, `Nuffield Health Fulham`
 - **Boots and Babies**: `Selected Wednesdays`, `£12.50`, `St Mary's Church`
 - **Instagram and email**: in the footer
-- **Gift note**: `Made with love` in the footer, if you want to sign it from you
 
 ## Look at it locally
 
