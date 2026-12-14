@@ -41,7 +41,7 @@ It's a plain static site with no build step, so any of these work:
 - **Vercel**: import this repository at <https://vercel.com/new> and accept the defaults.
 - **GitHub Pages**: in the repository go to *Settings → Pages* and deploy from the branch holding this site, folder `/ (root)`.
 
-Once it has a real address, change the `og:image` line in `index.html` to the full URL, e.g. `https://your-site.com/assets/og.jpg`. Link previews on WhatsApp, iMessage and similar apps then show the hero image.
+It's live on GitHub Pages at **https://alexwilder-dev.github.io/boots-and-daisies/**. If it moves to another address (a custom domain, say), update the `og:url` and `og:image` lines in `index.html` so link previews on WhatsApp and iMessage keep showing the hero image.
 
 ## Changing the details
 
