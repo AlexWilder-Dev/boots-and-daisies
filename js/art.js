@@ -44,8 +44,8 @@
       core = 19,
       petal = '#fffdf7',
       shade = '#eee3cb',
-      center = '#fbc22c',
-      centerDark = '#e0860f',
+      center = '#e9b940',
+      centerDark = '#c4851c',
       veins = false,
       back = true,
       cls = '',
@@ -88,13 +88,13 @@
       `<defs>` +
       `<radialGradient id="${id}p" cx="0" cy="0" r="${core + len}" gradientUnits="userSpaceOnUse">` +
       `<stop offset="0" stop-color="${shade}"/><stop offset=".42" stop-color="${petal}"/><stop offset="1" stop-color="${petal}"/></radialGradient>` +
-      `<radialGradient id="${id}c" cx="-.25" cy="-.3" r="1.2"><stop offset="0" stop-color="#ffec8a"/><stop offset=".5" stop-color="${center}"/><stop offset="1" stop-color="${centerDark}"/></radialGradient>` +
+      `<radialGradient id="${id}c" cx="-.25" cy="-.3" r="1.2"><stop offset="0" stop-color="#f6da8a"/><stop offset=".5" stop-color="${center}"/><stop offset="1" stop-color="${centerDark}"/></radialGradient>` +
       `</defs>` +
       (back ? `<g class="petals-back" fill="${shade}" opacity=".75">${backLayer}</g>` : '') +
       `<g class="petals" fill="url(#${id}p)">${front}</g>` +
       `<g class="core"><circle r="${f(core + 2.5)}" fill="rgba(90,50,10,.12)"/>` +
       `<circle r="${core}" fill="url(#${id}c)"/>` +
-      `<g fill="#b8600c" opacity=".38">${dots}</g>` +
+      `<g fill="#8f5512" opacity=".34">${dots}</g>` +
       `<circle r="${f(core * 0.92)}" fill="none" stroke="#fff3c4" stroke-opacity=".35" stroke-width="1"/></g>` +
       `</svg>`
     );
@@ -138,11 +138,11 @@
 
   BD.boot = function (o = {}) {
     const {
-      leather = '#bd6a2f',
-      light = '#dc8f4c',
-      dark = '#7a3a17',
-      trim = '#4b2410',
-      stitch = '#ffd88a',
+      leather = '#a9653a',
+      light = '#c98c5a',
+      dark = '#64341a',
+      trim = '#3a2114',
+      stitch = '#efdcb8',
       cls = '',
       inlay = true,
       label = 'A tan cowboy boot',
@@ -151,8 +151,8 @@
     const P = BD.bootPaths;
     const inlayDaisy = inlay
       ? `<g transform="translate(182 178)">` +
-        Array.from({ length: 12 }, (_, i) => `<ellipse cx="0" cy="-23" rx="7" ry="17" transform="rotate(${i * 30})" fill="#fbf1dc" stroke="${trim}" stroke-width="1.2"/>`).join('') +
-        `<circle r="11" fill="#f2ae2a" stroke="${trim}" stroke-width="1.2"/></g>`
+        Array.from({ length: 12 }, (_, i) => `<ellipse cx="0" cy="-23" rx="7" ry="17" transform="rotate(${i * 30})" fill="#f6eedf" stroke="${trim}" stroke-width="1.2"/>`).join('') +
+        `<circle r="11" fill="#d9a63a" stroke="${trim}" stroke-width="1.2"/></g>`
       : '';
     return (
       `<svg class="boot ${cls}" viewBox="0 0 430 480" role="img" aria-label="${label}">` +
@@ -204,52 +204,91 @@
   };
 
   /* ------------------------------------------------------------------------
-     Smaller illustrations for the "A Tuesday at the Pier" panels
+     INK LINE DRAWINGS
+     Single-weight strokes in currentColor. Every stroke carries pathLength=1
+     and class "ln" so it can be drawn on with stroke-dashoffset.
      ------------------------------------------------------------------------ */
-  BD.art = {
+  const ln = (d, extra = '') => `<path class="ln" pathLength="1" d="${d}" ${extra}/>`;
+  const wrap = (vb, inner, sw = 1.6) =>
+    `<svg class="line-art" viewBox="${vb}" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${inner}</g></svg>`;
+  const waves = (y, x0, n, amp = 7, w = 40) => {
+    let d = `M${x0} ${y}`;
+    for (let i = 0; i < n; i++) d += ` q${w / 2} ${i % 2 ? amp : -amp} ${w} 0`;
+    return d;
+  };
+
+  BD.daisyLine = function (o = {}) {
+    const { petals = 12, sw = 3, cls = '' } = o;
+    let p = '';
+    for (let i = 0; i < petals; i++) p += `<ellipse class="ln" pathLength="1" cx="0" cy="-27" rx="7.5" ry="18" transform="rotate(${(360 / petals) * i})"/>`;
+    return `<svg class="daisy-line ${cls}" viewBox="-50 -50 100 100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="${sw}">${p}<circle class="ln" pathLength="1" r="9"/></g></svg>`;
+  };
+
+  BD.line = {
     river: () =>
-      `<svg viewBox="0 0 400 320" aria-hidden="true">` +
-      `<g fill="none" stroke="#2b1d14" stroke-width="4" stroke-linecap="round" opacity=".75"><path d="M230 70 q12 -10 24 0 q12 -10 24 0"/><path d="M290 110 q9 -8 18 0 q9 -8 18 0"/><path d="M250 140 q7 -6 14 0 q7 -6 14 0"/></g>` +
-      `<g fill="none" stroke="#2b4a7e" stroke-width="7" stroke-linecap="round">` +
-      `<path d="M10 214 q25 -16 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0"/>` +
-      `<path d="M-15 244 q25 -16 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0" opacity=".7"/>` +
-      `<path d="M10 274 q25 -16 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0" opacity=".45"/></g>` +
-      /* Victorian lamp post */
-      `<g fill="#2b1d14"><rect x="86" y="96" width="8" height="120" rx="3"/><rect x="74" y="210" width="32" height="10" rx="3"/>` +
-      `<path d="M72 74 L108 74 L100 100 L80 100Z"/><path d="M70 72 L110 72 L90 56Z"/><circle cx="90" cy="52" r="5"/></g>` +
-      `<path d="M78 76 L102 76 L97 96 L83 96Z" fill="#ffe7a1"/>` +
-      `<circle cx="90" cy="86" r="34" fill="#ffd36b" opacity=".18"/>` +
-      `</svg>`,
-    record: () => {
-      let grooves = '';
-      for (let r = 52; r < 150; r += 7) grooves += `<circle r="${r}" fill="none" stroke="#fff" stroke-opacity="${r % 14 ? 0.06 : 0.12}" stroke-width="1"/>`;
-      return (
-        `<svg viewBox="-160 -160 320 320" aria-hidden="true"><g class="spin">` +
-        `<circle r="156" fill="#1d1512"/>${grooves}` +
-        `<path d="M-120 -90 A150 150 0 0 1 40 -146" stroke="#fff" stroke-opacity=".18" stroke-width="10" fill="none" stroke-linecap="round"/>` +
-        `<circle r="48" fill="#e2552f"/>` +
-        `<g transform="scale(.62)">${Array.from({ length: 12 }, (_, i) => `<ellipse cx="0" cy="-36" rx="10" ry="24" fill="#fff8e8" transform="rotate(${i * 30})"/>`).join('')}<circle r="18" fill="#f7b928"/></g>` +
-        `<circle r="4" fill="#1d1512"/></g></svg>`
+      wrap(
+        '0 0 340 260',
+        /* lamp post */
+        ln('M78 236 V96') + ln('M62 238 H94') + ln('M66 70 H90 L86 96 H70 Z') + ln('M63 68 L78 52 L93 68') +
+        `<circle class="ln" pathLength="1" cx="78" cy="47" r="3.5"/>` +
+        ln('M54 82 H46 M102 82 H110 M60 62 L54 56 M96 62 L102 56') +
+        /* the pier rail and the setting sun */
+        ln('M206 196 A46 46 0 0 1 298 196') +
+        ln('M120 196 H340') + ln('M120 176 H340') +
+        ln('M140 196 V176 M180 196 V176 M220 196 V176 M260 196 V176 M300 196 V176') +
+        /* the Thames */
+        ln(waves(216, 0, 8, 6, 42)) + ln(waves(234, 20, 7, 6, 42), 'opacity=".7"') + ln(waves(252, 0, 8, 6, 42), 'opacity=".45"') +
+        /* birds */
+        ln('M196 88 q8 -8 16 0 q8 -8 16 0') + ln('M238 116 q6 -6 12 0 q6 -6 12 0')
+      ),
+    duo: () => {
+      const P = BD.bootPaths;
+      return wrap(
+        '0 0 380 260',
+        `<g transform="translate(8 18) scale(.47)" stroke-width="3.4">` +
+          ln(P.upper) + ln(P.heel) + ln('M105 348 C150 352 214 340 268 292') + ln('M100 52 C124 42 150 64 176 70 C204 76 234 54 260 40') +
+          ln('M122 96 C150 120 136 160 150 190 C162 220 150 262 130 290', 'stroke-dasharray=".02 .02"') +
+          `</g>` +
+          `<text x="228" y="222" fill="currentColor" stroke="none" font-family="Cormorant Garamond, serif" font-style="italic" font-size="26">or</text>` +
+          `<g transform="translate(222 130) scale(.52)" stroke-width="3.1">` +
+          ln('M20 120 C18 90 30 60 60 54 L120 46 C140 70 170 84 210 92 C250 100 280 108 284 128 L284 136 L20 136Z') +
+          ln('M20 124 L284 124') + ln('M82 62 L100 86 M102 58 L118 82 M122 56 L136 76') + ln('M150 108 C180 96 220 100 250 110') +
+          `</g>`
       );
     },
-    hat: () =>
-      `<svg viewBox="0 0 400 260" aria-hidden="true">` +
-      `<path d="M8 128 C40 140 84 186 200 186 C316 186 360 140 392 128 C386 168 334 214 200 214 C66 214 14 168 8 128Z" fill="#7a3a17"/>` +
-      `<path d="M120 176 C110 122 116 72 142 54 C160 42 182 70 200 60 C218 70 240 42 258 54 C284 72 290 122 280 176 C240 190 160 190 120 176Z" fill="#bd6a2f"/>` +
-      `<path d="M168 64 C184 90 216 90 232 64" stroke="#7a3a17" stroke-width="6" fill="none" stroke-linecap="round" opacity=".55"/>` +
-      `<path d="M200 62 L200 110" stroke="#7a3a17" stroke-width="5" stroke-linecap="round" opacity=".35"/>` +
-      `<path d="M117 150 C160 164 240 164 283 150 L280 176 C240 190 160 190 120 176Z" fill="#2b1d14"/>` +
-      `<g transform="translate(252 164) scale(.44)">${Array.from({ length: 10 }, (_, i) => `<ellipse cx="0" cy="-30" rx="11" ry="24" fill="#fffaf0" transform="rotate(${i * 36})"/>`).join('')}<circle r="16" fill="#f7b928"/></g>` +
-      `</svg>`,
-    trainer: () =>
-      `<svg viewBox="0 0 300 160" aria-hidden="true">` +
-      `<path d="M20 120 C18 90 30 60 60 54 L120 46 C140 70 170 84 210 92 C250 100 280 108 284 128 L284 136 L20 136Z" fill="#fffaf0" stroke="#2b1d14" stroke-width="6" stroke-linejoin="round"/>` +
-      `<path d="M20 128 L284 128 L284 142 C200 150 90 150 20 142Z" fill="#2b4a7e"/>` +
-      `<path d="M80 62 L100 88 M100 58 L118 84 M120 56 L136 78" stroke="#2b1d14" stroke-width="5" stroke-linecap="round"/>` +
-      `<path d="M150 110 C180 96 220 102 250 112" stroke="#e2552f" stroke-width="10" fill="none" stroke-linecap="round"/>` +
-      `</svg>`,
-    star: (fill = '#f7b928') =>
-      `<svg viewBox="-50 -50 100 100" aria-hidden="true"><path fill="${fill}" d="${starPath(5, 46, 19)}"/></svg>`,
+    prints: () => {
+      const fore = 'M34 2 C44 12 52 34 51 56 C50 76 44 86 42 98 L18 98 C16 86 9 74 9 54 C9 32 22 10 34 2Z';
+      const heel = 'M16 110 Q30 104 44 110 L43 140 Q30 147 17 140Z';
+      const print = (x, y, r, flip) =>
+        `<g transform="translate(${x} ${y}) rotate(${r}) ${flip ? 'translate(60 0) scale(-1 1)' : ''}" stroke-width="1.6">${ln(fore)}${ln(heel)}</g>`;
+      return wrap(
+        '0 0 300 260',
+        print(60, 80, -8, true) + print(150, 30, 6, false) + print(236, 96, 8, false) +
+          `<path d="M98 236 C140 250 190 248 236 226" stroke-dasharray="2 6" opacity=".55"/>`
+      );
+    },
+    record: () => {
+      let p = '';
+      for (let i = 0; i < 12; i++) p += `<ellipse class="ln" pathLength="1" cx="0" cy="-17" rx="4.6" ry="11" transform="rotate(${i * 30})"/>`;
+      return wrap(
+        '-140 -130 280 260',
+        `<g class="spin">` +
+          `<circle class="ln" pathLength="1" r="118"/><circle class="ln" pathLength="1" r="102" opacity=".45"/><circle class="ln" pathLength="1" r="86" opacity=".45"/><circle class="ln" pathLength="1" r="70" opacity=".45"/>` +
+          `<circle class="ln" pathLength="1" r="42"/>${p}<circle class="ln" pathLength="1" r="5"/></g>` +
+          ln('M126 -112 L100 -20 L64 8') + `<circle class="ln" pathLength="1" cx="126" cy="-112" r="8"/>`
+      );
+    },
+    hat: () => {
+      let d = '';
+      for (let i = 0; i < 10; i++) d += `<ellipse class="ln" pathLength="1" cx="0" cy="-15" rx="4.4" ry="10" transform="rotate(${i * 36})"/>`;
+      return wrap(
+        '0 0 380 240',
+        ln('M10 132 C40 144 84 188 190 188 C296 188 340 144 370 132 C364 170 316 214 190 214 C64 214 16 170 10 132Z') +
+          ln('M116 178 C106 124 112 74 138 56 C156 44 176 72 190 62 C204 72 224 44 242 56 C268 74 274 124 264 178') +
+          ln('M160 66 C174 92 206 92 220 66') + ln('M114 152 C156 166 224 166 266 152') +
+          `<g transform="translate(238 166)">${d}</g>`
+      );
+    },
   };
 
   function starPath(n, R, r) {
@@ -263,15 +302,19 @@
   }
   BD.starPath = starPath;
 
-  /* Sheriff badge with circular text, used as a rotating stamp */
-  BD.badge = function (text, o = {}) {
-    const { fill = '#f7b928', ink = '#2b1d14', id = 'bdg' + ++uid } = o;
+  /* A pressed leather seal with circular lettering */
+  BD.seal = function (text, o = {}) {
+    const { fill = '#9a5a30', ink = '#f3e9d8', id = 'seal' + ++uid } = o;
+    let petals = '';
+    for (let i = 0; i < 12; i++) petals += `<ellipse cx="0" cy="-20" rx="5.5" ry="13" transform="rotate(${i * 30})"/>`;
     return (
-      `<svg class="badge" viewBox="-100 -100 200 200" aria-hidden="true">` +
-      `<defs><path id="${id}" d="M0,-78 a78,78 0 1,1 -0.1,0"/></defs>` +
-      `<circle r="96" fill="${fill}"/><circle r="88" fill="none" stroke="${ink}" stroke-width="1.5" stroke-dasharray="3 4"/>` +
-      `<g class="badge__ring"><text fill="${ink}" font-size="14.5" font-family="Archivo, sans-serif" font-weight="700" style="font-stretch:112%"><textPath href="#${id}" textLength="486" lengthAdjust="spacing">${text}</textPath></text></g>` +
-      `<path d="${starPath(5, 44, 20)}" fill="${ink}"/><circle r="9" fill="${fill}"/></svg>`
+      `<svg class="seal" viewBox="-100 -100 200 200" aria-hidden="true">` +
+      `<defs><path id="${id}" d="M0,-70 a70,70 0 1,1 -0.1,0"/>` +
+      `<radialGradient id="${id}g" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#ffffff" stop-opacity=".16"/><stop offset="1" stop-color="#000000" stop-opacity=".18"/></radialGradient></defs>` +
+      `<circle r="96" fill="${fill}"/><circle r="96" fill="url(#${id}g)"/>` +
+      `<circle r="88" fill="none" stroke="${ink}" stroke-width="1" opacity=".7"/><circle r="52" fill="none" stroke="${ink}" stroke-width="1" opacity=".7"/>` +
+      `<text fill="${ink}" font-size="15" font-family="Jost, sans-serif" font-weight="500" letter-spacing="3"><textPath href="#${id}" textLength="436" lengthAdjust="spacing">${text}</textPath></text>` +
+      `<g fill="none" stroke="${ink}" stroke-width="1.6">${petals}<circle r="8"/></g></svg>`
     );
   };
 })();

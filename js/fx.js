@@ -49,7 +49,7 @@
       };
     }
     burst(x, y, n = 24, opts = {}) {
-      const kinds = opts.kinds || ['daisy', 'petal', 'star'];
+      const kinds = opts.kinds || ['petal'];
       for (let i = 0; i < n; i++) {
         const a = Math.random() * TAU;
         const sp = (opts.power || 9) * (0.35 + Math.random() * 0.75);
@@ -63,12 +63,12 @@
           vr: (Math.random() - 0.5) * 0.3,
           flip: Math.random() * TAU,
           vflip: 0.05 + Math.random() * 0.1,
-          size: 7 + Math.random() * 12,
+          size: 6 + Math.random() * 8,
           life: 1,
           decay: 0.006 + Math.random() * 0.008,
           g: 0.28,
           alpha: 1,
-          color: ['#f7b928', '#d2552f', '#ff6fae', '#fffaf0'][(Math.random() * 4) | 0],
+          color: '#fffaf0',
         });
       }
     }
@@ -171,7 +171,7 @@
         lon: Math.random() * TAU,
         y: Math.random(),
         size: 3 + Math.random() * 9,
-        hue: ['255,111,174', '247,185,40', '255,250,240', '120,170,255'][(Math.random() * 4) | 0],
+        hue: ['255,236,204', '255,221,170', '255,246,230'][(Math.random() * 3) | 0],
         daisy: Math.random() < 0.25,
       }));
       this.resize();
@@ -212,7 +212,7 @@
       ctx.clearRect(0, 0, w, h);
       this.angle += this.spin + this.boost;
       this.boost *= 0.95;
-      const R = Math.min(w * 0.13, h * 0.13, 150);
+      const R = Math.min(w * 0.1, h * 0.11, 118);
       const cx = w * 0.5;
       const rest = 34 + R * 1.15;
       const cy = -R * 1.2 + (rest + R * 1.2) * this.drop;
@@ -225,7 +225,7 @@
         if (vis < 0) continue;
         const x = ((Math.sin(lon) * 0.5 + 0.5) * w * 1.2 - w * 0.1);
         const y = cy + R + s.y * (h - cy - R);
-        const a = vis * 0.55 * this.drop;
+        const a = vis * 0.32 * this.drop;
         const g = ctx.createRadialGradient(x, y, 0, x, y, s.size * 2.2);
         g.addColorStop(0, `rgba(${s.hue},${a})`);
         g.addColorStop(1, `rgba(${s.hue},0)`);
@@ -236,8 +236,8 @@
       }
 
       /* cord */
-      ctx.strokeStyle = 'rgba(255,240,220,.5)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255,240,220,.3)';
+      ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(cx, 0);
       ctx.lineTo(cx, cy - R);
@@ -245,14 +245,14 @@
 
       /* glow */
       const glow = ctx.createRadialGradient(cx, cy, R * 0.6, cx, cy, R * 2.4);
-      glow.addColorStop(0, 'rgba(255,190,230,.35)');
-      glow.addColorStop(1, 'rgba(255,190,230,0)');
+      glow.addColorStop(0, 'rgba(255,214,160,.16)');
+      glow.addColorStop(1, 'rgba(255,214,160,0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
       ctx.arc(cx, cy, R * 2.4, 0, TAU);
       ctx.fill();
 
-      ctx.fillStyle = '#1a1626';
+      ctx.fillStyle = '#16120f';
       ctx.beginPath();
       ctx.arc(cx, cy, R, 0, TAU);
       ctx.fill();
@@ -274,12 +274,10 @@
         const nx = (p0[3] + p2[3]) / 2, ny = (p0[4] + p2[4]) / 2;
         let d = nx * L[0] + ny * L[1] + z * L[2];
         d = Math.max(0, d);
-        const hueMix = (Math.sin(tile.lon0 * 3 + this.angle * 4) + 1) / 2;
-        let light = 18 + d * d * 70 + z * 12;
-        const sparkle = ((tile.seed * 997 + frame) % 23) < 1 && d > 0.45;
-        if (sparkle) light = 98;
-        const hue = hueMix > 0.6 ? 320 : hueMix < 0.25 ? 40 : 230;
-        ctx.fillStyle = `hsl(${hue}, ${sparkle ? 30 : 18 + d * 30}%, ${Math.min(light, 98)}%)`;
+        let light = 14 + d * d * 66 + z * 10 + tile.seed * 8;
+        const sparkle = ((tile.seed * 997 + frame) % 29) < 1 && d > 0.5;
+        if (sparkle) light = 96;
+        ctx.fillStyle = `hsl(36, ${sparkle ? 40 : 10 + d * 18}%, ${Math.min(light, 96)}%)`;
         ctx.beginPath();
         ctx.moveTo(p0[0], p0[1]);
         ctx.lineTo(p1[0], p1[1]);
