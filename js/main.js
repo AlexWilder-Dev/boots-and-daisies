@@ -1,7 +1,8 @@
 /* ==========================================================================
    Boots & Daisies — choreography
    The browser owns the scroll (see "Scrolling" in style.css). Nothing in here
-   moves it or intercepts it: this script only reads the position and draws.
+   blocks or steers it, bar one small correction for Chrome. Scenes play by
+   themselves when they come on.
    Motion is slow and deliberate: letters rise through masks, ink lines draw
    themselves, daisies unfurl.
    ========================================================================== */
@@ -83,19 +84,13 @@
   window.addEventListener('scroll', queueLook, { passive: true });
   window.addEventListener('resize', queueLook);
 
-  /* how far through a scene's stops we are: 0 at the first, 1 at the second… */
-  const stopPosition = (scene, stops) => {
-    const travel = (scene.offsetHeight - scene.firstView.offsetHeight) / (stops - 1);
-    return clamp(-scene.getBoundingClientRect().top / travel, 0, stops - 1);
+  /* a slide comes on when it reaches the middle of the screen, and goes off once it has all but left */
+  const onStage = (sel, enter, leave) => {
+    let on = false;
+    const see = (rootMargin, fn) => new IntersectionObserver((es) => fn(es[es.length - 1].isIntersecting), { rootMargin }).observe($(sel));
+    see('-45% 0px -45% 0px', (inside) => inside && !on && ((on = true), enter()));
+    see('-4% 0px -4% 0px', (inside) => !inside && on && ((on = false), leave && leave()));
   };
-  /* which stop we're heading for. It commits early in the move, so things
-     start happening as soon as you swipe rather than when the page lands. */
-  const nextStop = (now, f, last, lead = 0.12) => {
-    if (f > now + lead) return Math.min(last, Math.floor(f - lead) + 1);
-    if (f < now - lead) return Math.max(0, Math.ceil(f + lead) - 1);
-    return now;
-  };
-  $$('.scene').forEach((el) => (el.firstView = $('.scene__view', el)));
 
   /* play something once, the first time an element comes into view */
   const once = (el, fn, inset = 15) => {
@@ -112,180 +107,43 @@
   };
 
   /* ------------------------------------------------------------------------
-     One swipe, one stop
-     The browser does the scrolling and the snapping. Left alone, though, it
-     undoes gentle swipes that stop short of half-way, and a hard flick on a
-     busy phone can run straight through a stop. So while a finger or wheel is
-     moving the page, we choose which snap points exist:
-
-       - to begin with: the stop you're on and its two neighbours. There is
-         nothing further away for momentum to land on.
-       - once you've clearly set off: only the next one that way. Gentle or
-         hard, that is where it goes. Turn back and the others return.
-
-     Plus one safety net, for when the browser decides before we can: if the
-     page slides against what you just did, or parks between two stops, we
-     finish the move to that next stop. A move already going the right way is
-     never touched. The rest of the time every stop is on, so links, keys,
-     find-in-page and the scrollbar behave exactly as the browser intends.
+     Chrome only, wheel and trackpad only: Chrome slides the page back if you
+     stop short of half-way to the next stop, so one click of a mouse wheel
+     goes nowhere. When that happens, finish the move instead. This is the one
+     place a script scrolls the page. Other browsers get it right themselves.
      ------------------------------------------------------------------------ */
-  let everyStop = () => {};
-  (function oneSwipeOneStop() {
-    const narrow = window.matchMedia('(max-width: 1000px)');
-    const all = $$('.stop, .snap, .tuesday');
-    let stops = []; // in page order. { el, a, z }: resting on el means being anywhere from a to z
-    let from = null; // the stop this gesture set off from
-    let gripped = false; // a gesture is under way
-    let touching = false;
-    let intent = 0; // which way your finger or wheel is going: 1 down, -1 up; 0 when it isn't you
-    let heading = 0; // which way we have committed to
-    let peak = 0; // furthest we've got from `from`, on `side`
-    let side = 0;
-    let carried = false; // at most one rescue per gesture
-    let lastWheel = 0;
-    let lastY = window.scrollY;
-    let timer = 0;
-
-    const measure = () => {
-      const vh = window.innerHeight;
-      stops = all
-        .filter((el) => (el.matches('.tuesday') ? narrow.matches : getComputedStyle(el).display !== 'none'))
-        .map((el) => {
-          const top = el.getBoundingClientRect().top + window.scrollY;
-          const spare = el.offsetHeight - vh;
-          /* taller than the screen: anywhere inside will do. Otherwise one exact spot. */
-          if (spare > 0) return { el, a: top, z: top + spare };
-          const at = el.classList.contains('snap--end') ? top + spare : top;
-          return { el, a: at, z: at };
-        });
-      if (from) from = stops.find((s) => s.el === from.el) || null;
-    };
-    const beside = (dir) => stops[stops.indexOf(from) + dir];
-    const only = (keep) => all.forEach((el) => el.classList.toggle('is-off', !!keep && !keep.some((s) => s && s.el === el)));
-    const head = (dir) => {
-      heading = dir;
-      only(dir && beside(dir) ? [beside(dir)] : [beside(-1), from, beside(1)]);
-    };
-    everyStop = () => {
-      intent = heading = peak = side = 0;
-      gripped = false;
-      only(null);
-    };
-
-    const carry = (to) => {
-      if (!to || carried) return;
-      carried = true;
-      window.scrollTo({ top: window.scrollY < to.a ? to.a : to.z, behavior: reduce ? 'auto' : 'smooth' });
-    };
-    const wait = (ms) => {
-      clearTimeout(timer);
-      timer = setTimeout(settled, ms);
-    };
-    function settled() {
-      if (touching) return;
-      measure();
-      const y = window.scrollY;
-      const now = stops.find((s) => y >= s.a - 4 && y <= s.z + 4);
-      if (now) {
-        from = now;
-        everyStop();
-      } else if (from && intent) {
-        carried = false;
-        carry(heading ? beside(heading) : from);
-        wait(500); // browsers can ignore this while they think you're still scrolling, so look again
-      }
-    }
-
-    const grip = (fresh) => {
-      if (!from) return;
-      carried = false;
-      /* swiping again while still gliding to the next stop: count that one as reached */
-      const next = fresh && heading && beside(heading);
-      if (next) {
-        const start = heading > 0 ? from.z : from.a;
-        const end = heading > 0 ? next.a : next.z;
-        if ((window.scrollY - start) / (end - start) >= 0.35) {
-          from = next;
-          peak = side = 0;
-          head(0);
-        }
-      }
-      if (!gripped) {
-        gripped = true;
-        if (!heading) head(0);
-      }
-    };
-
-    const go = () => {
-      const y = window.scrollY;
-      const step = Math.sign(y - lastY);
-      lastY = y;
-      wait(240);
-      if (touching && step) intent = step;
-      if (!from || !intent) return;
-      const off = y > from.z ? y - from.z : y < from.a ? y - from.a : 0;
-      const far = Math.abs(off);
-      if (Math.sign(off) !== side) peak = 0;
-      side = Math.sign(off);
-      if (side !== intent && !heading) return; // still arriving
-      if (far >= peak) {
-        peak = far;
-        if (far > 14 && heading !== side) head(side);
-        /* still turning the wheel well past the next stop: count it as reached and carry on from there */
-        const next = side && beside(side);
-        if (next && !touching && !carried && (side > 0 ? y - next.z : next.a - y) > window.innerHeight * 0.5) {
-          from = next;
-          peak = 0;
-          head(side);
-        }
-      } else if (heading && peak - far > 6 && !touching && intent === heading) {
-        carry(beside(heading)); // sliding back, but you never turned back
-      } else if (heading && peak - far > 40) head(0); // you did turn back
-    };
-
-    window.addEventListener('scroll', go, { passive: true });
-    window.addEventListener('scrollend', () => {
-      const y = window.scrollY;
-      measure();
-      if (stops.some((s) => y >= s.a - 4 && y <= s.z + 4)) settled();
-    });
+  if (/Chrome\//.test(navigator.userAgent)) {
+    const stopsNow = () => $$('.stop')
+      .filter((el) => el.getClientRects().length)
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        return Math.round(window.scrollY + (el.matches('.stop--end') ? r.bottom - window.innerHeight : r.top));
+      })
+      .sort((a, b) => a - b);
+    let dir = 0; // which way the wheel is going; 0 when it isn't
+    let from = 0; // the stop it set off from
+    let far = 0; // the furthest it has got
     window.addEventListener('wheel', (e) => {
-      if (!e.deltaY || e.ctrlKey) return;
-      grip(e.timeStamp - lastWheel > 200);
-      lastWheel = e.timeStamp;
-      intent = Math.sign(e.deltaY);
+      const d = Math.sign(e.deltaY);
+      if (!d || e.ctrlKey || d === dir) return;
+      const y = window.scrollY;
+      if (!dir) from = stopsNow().reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
+      dir = d;
+      far = y;
     }, { passive: true });
-    window.addEventListener('touchstart', () => {
-      touching = true;
-      grip(true);
+    window.addEventListener('scroll', () => {
+      if (!dir) return;
+      const y = window.scrollY;
+      if ((y - far) * dir > 0) far = y;
+      if ((far - y) * dir <= 2) return;
+      /* sliding back, though the wheel never turned back */
+      const next = (dir > 0 ? stopsNow() : stopsNow().reverse()).find((s) => (s - from) * dir > 4);
+      const short = next !== undefined && (far - from) * dir > 0 && (far - from) / (next - from) < 0.55;
+      dir = 0;
+      if (short) window.scrollTo({ top: next, behavior: reduce ? 'instant' : 'smooth' });
     }, { passive: true });
-    ['touchend', 'touchcancel'].forEach((n) =>
-      window.addEventListener(n, () => {
-        touching = false;
-        wait(420);
-      }, { passive: true })
-    );
-    window.addEventListener('keydown', everyStop);
-    window.addEventListener('mousedown', everyStop);
-    window.addEventListener('resize', () => wait(300));
-    measure();
-    wait(0);
-  })();
-
-  $$('a[data-scroll]').forEach((a) =>
-    a.addEventListener('click', (e) => {
-      const id = a.getAttribute('href');
-      if (!id || id[0] !== '#') return;
-      e.preventDefault();
-      everyStop();
-      /* the browser picks its landing spot from the stops as last drawn, so let that happen first */
-      const travel = () => {
-        const top = id === '#top' ? 0 : $(id).getBoundingClientRect().top + window.scrollY;
-        window.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' });
-      };
-      requestAnimationFrame(() => requestAnimationFrame(travel));
-    })
-  );
+    window.addEventListener('scrollend', () => (dir = 0));
+  }
 
   /* ------------------------------------------------------------------------
      Drifting petals
@@ -338,7 +196,7 @@
     });
     /* trying to scroll already? Don't make them wait. */
     const hurry = () => tl.timeScale(5);
-    const eager = ['wheel', 'touchmove', 'keydown', 'pointerdown'];
+    const eager = ['wheel', 'touchmove', 'keydown', 'pointerdown', 'scroll'];
     eager.forEach((n) => window.addEventListener(n, hurry, { passive: true }));
     return tl
       .then(() => ready)
@@ -412,6 +270,7 @@
   gsap.set(lockup.words, { strokeDasharray: 6000, strokeDashoffset: 6000, fillOpacity: 0 });
   gsap.set(['.hero__left', '.hero__aside', '.hero__scroll'], { opacity: 0, y: 16 });
 
+  const sways = []; // the bouquet, once grown
   let heroPlayed = false;
   function heroIntro() {
     if (heroPlayed) return;
@@ -440,7 +299,7 @@
         rotation: 0,
         duration: 1.5,
         ease: 'expo.out',
-        onComplete: () => gsap.to(b, { rotation: gsap.utils.random([-4, 4]), x: gsap.utils.random(-3, 3), duration: gsap.utils.random(2.6, 4), ease: 'sine.inOut', yoyo: true, repeat: -1 }),
+        onComplete: () => sways.push(gsap.to(b, { paused: lastScroll > 4, rotation: gsap.utils.random([-4, 4]), x: gsap.utils.random(-3, 3), duration: gsap.utils.random(2.6, 4), ease: 'sine.inOut', yoyo: true, repeat: -1 })),
       }, 1.9 + i * 0.14);
     });
     tl.to(['.hero__left', '.hero__aside', '.hero__scroll'], { opacity: 1, y: 0, duration: 1.2, stagger: 0.12 }, 1.6);
@@ -450,6 +309,7 @@
     .to('.hero__lockup', { yPercent: -8, scale: 0.92, opacity: 0.2, duration: 1, ease: 'none' }, 0);
   watchers.push((vh) => {
     if (lastScroll < vh * 1.2) heroOut.progress(clamp(lastScroll / vh));
+    sways.forEach((s) => s.paused(lastScroll > 4));
   });
 
   /* ------------------------------------------------------------------------
@@ -469,8 +329,7 @@
 
   /* ------------------------------------------------------------------------
      3. A FIRST LESSON — a grapevine, danced at tempo
-     Two stops: four counts to the right, four back to the left. Scrolling
-     chooses the half; the steps themselves always play at dance speed.
+     Plays straight through whenever it comes on, and starts afresh next time.
      ------------------------------------------------------------------------ */
   (function steps() {
     const floor = $('.floor');
@@ -584,41 +443,14 @@
       if (t < TEND) celebrated = false;
     });
 
-    /* where the timeline comes to rest at each stop */
-    const REST = [T0 + 3 * STEP + 0.92, TEND + 1.4];
-    const scene = $('.steps');
     let here = false;
-    let stop = 0;
-    let run = null;
-    const dance = (i, wait = 0) => {
-      if (run) run.kill();
-      if (reduce) return tl.time(REST[i]);
-      run = gsap.timeline({ delay: wait });
-      const from = i ? REST[i - 1] : 0;
-      let t = tl.time();
-      if (t < from - 0.05 || t > REST[i] + 0.05) {
-        /* scrolled on before the first half finished, or came back up: catch up briskly */
-        const to = t < from ? from : REST[i];
-        run.to(tl, { time: to, duration: 0.5, ease: 'power2.inOut' });
-        t = to;
-      }
-      if (REST[i] - t > 0.05) run.to(tl, { time: REST[i], duration: (REST[i] - t) / RATE, ease: 'none' });
-    };
-    watchers.push((vh) => {
-      const box = scene.getBoundingClientRect();
-      const inView = box.top < vh * 0.45 && box.bottom > vh * 0.55;
-      if (inView && !here) {
-        here = true;
-        stop = Math.round(stopPosition(scene, 2));
-        dance(stop, 0.35);
-      } else if (!inView && here && (box.top > vh * 0.9 || box.bottom < vh * 0.1)) {
-        here = false;
-        if (run) run.kill();
-        if (box.top > 0) tl.time(0); // left upwards: start afresh next time
-      }
-      if (!here) return;
-      const next = nextStop(stop, stopPosition(scene, 2), 1);
-      if (next !== stop) dance((stop = next));
+    onStage('.steps', () => {
+      here = true;
+      if (reduce) tl.time(TEND + 1.4);
+      else tl.timeScale(RATE).play(0);
+    }, () => {
+      here = false;
+      if (!reduce) tl.pause(0);
     });
   })();
 
@@ -659,7 +491,7 @@
 
     const labelled = $$('.love__daisy .petal--label');
     const daisy = $('.love__daisy');
-    const meter = $('.love__meter span');
+    const tabs = $$('.love__tabs button');
     const groups = $$('.group');
     const ON = '#f3d2e1';
     const paint = (i, on) => {
@@ -671,40 +503,46 @@
     const show = (k) => {
       if (k === shown) return;
       const dir = k > shown ? 1 : -1;
-      groups.forEach((g, i) => i !== k && gsap.to(g, { opacity: 0, y: -20 * dir, duration: 0.25, ease: 'power2.in', overwrite: true }));
-      gsap.fromTo(groups[k], { opacity: 0, y: 26 * dir }, { opacity: 1, y: 0, duration: 0.7, delay: 0.18, ease: 'expo.out', overwrite: true });
+      groups.forEach((g, i) => i !== k && gsap.to(g, { autoAlpha: 0, y: -20 * dir, duration: 0.25, ease: 'power2.in', overwrite: true }));
+      gsap.fromTo(groups[k], { autoAlpha: 0, y: 26 * dir }, { autoAlpha: 1, y: 0, duration: 0.7, delay: 0.18, ease: 'expo.out', overwrite: true });
       petalsOf(shown).forEach((i) => paint(i, false));
       petalsOf(k).forEach((i) => paint(i, true));
+      tabs.forEach((b, i) => b.setAttribute('aria-pressed', i === k));
       shown = k;
+      turn(1.5);
     };
     petalsOf(0).forEach((i) => paint(i, true));
 
-    /* the turn follows your scroll directly, so it answers from the first pixel */
-    const scene = $('.love');
+    /* it turns by itself: body, mind, then rests on heart. Choosing one stops that. */
     const wide = window.matchMedia('(min-width: 1001px)');
-    const turnTo = gsap.quickTo(daisy, 'rotation', { duration: reduce ? 0.01 : 0.5, ease: 'power2.out' });
-    const angle = (f) => (wide.matches ? -90 : 0) + (f * 3 + 1) * 40; // the middle petal of each three points at the words
-    gsap.set(daisy, { rotation: angle(0) - 50 });
-    watchers.push((vh) => {
-      const box = scene.getBoundingClientRect();
-      if (box.top > vh || box.bottom < 0) return;
-      const f = stopPosition(scene, groups.length);
-      turnTo(angle(f) - 50 * clamp(box.top / vh));
-      gsap.set(meter, { scaleX: (f + 1) / groups.length });
-      show(nextStop(shown, f, groups.length - 1, 0.25));
-    });
+    const angle = () => (wide.matches ? -90 : 0) + (shown * 3 + 1) * 40; // the middle petal of each three points at the words
+    const turn = (duration) => gsap.to(daisy, { rotation: angle(), duration: reduce ? 0.01 : duration, ease: 'power2.inOut', overwrite: true });
+    gsap.set(daisy, { rotation: angle() - 50 });
+    wide.addEventListener('change', () => turn(0.01));
+    let chosen = reduce;
+    let next = null;
+    const wait = () => {
+      if (!chosen && shown < groups.length - 1) next = gsap.delayedCall(5.5, () => (show(shown + 1), wait()));
+    };
+    tabs.forEach((b, i) =>
+      b.addEventListener('click', () => {
+        chosen = true;
+        if (next) next.kill();
+        show(i);
+      })
+    );
+    onStage('.love', () => (turn(1.8), wait()), () => next && next.kill());
     reveal('.love', '.love__text > *:not(.love__reasons)', { y: 40, opacity: 0 }, 40);
   })();
 
   let tuesdayIsDark = () => false;
 
   /* ------------------------------------------------------------------------
-     5. A TUESDAY IN FULHAM — sideways, while the sun goes down
+     5. A TUESDAY IN FULHAM — the evening passes while you watch
      (On small screens it simply reads down the page.)
      ------------------------------------------------------------------------ */
   (function tuesday() {
     const pin = $('.tuesday__pin');
-    const track = $('.tuesday__track');
     const stars = $('.tuesday__stars');
     const clock = $('.tuesday__time');
     for (let i = 0; i < 50; i++) {
@@ -743,46 +581,37 @@
       reduce ? p.draw.progress(1) : p.draw.play();
     };
 
-    /* three stops: the start, the first three moments, the last three */
     const scene = $('.tuesday');
     const wide = window.matchMedia('(min-width: 1001px)');
-    const state = { p: 0 };
-    let slide = null;
-    let goal = -1;
-    const draw = () => {
-      const dist = track.scrollWidth - window.innerWidth;
-      gsap.set(track, { x: -state.p * dist });
-      dusk.progress(state.p);
-      const t = fmt(state.p);
-      if (clock.textContent !== t) clock.textContent = t;
-    };
-    watchers.push((vh) => {
-      const box = scene.getBoundingClientRect();
-      if (box.top > vh || box.bottom < 0) return;
-      if (!wide.matches) {
-        panels.forEach((p) => !p.seen && p.el.getBoundingClientRect().top < vh * 0.8 && drawPanel(p));
-        return;
+    let dark = false;
+    dusk.eventCallback('onUpdate', () => {
+      const p = dusk.progress();
+      const time = fmt(p);
+      if (clock.textContent !== time) clock.textContent = time;
+      if (p > 0.62 !== dark) {
+        dark = !dark;
+        queueLook(); // the nav changes colour with it
       }
-      const dist = track.scrollWidth - window.innerWidth;
-      const at = [0, panels[0].el.offsetLeft / dist, 1];
-      const f = stopPosition(scene, 3);
-      const i = Math.min(1, Math.floor(f));
-      const p = at[i] + (at[i + 1] - at[i]) * (f - i);
-      if (Math.abs(p - goal) > 0.0005) {
-        goal = p;
-        if (slide) slide.kill();
-        slide = gsap.to(state, { p, duration: reduce ? 0.01 : 0.45, ease: 'power2.out', onUpdate: draw });
-      }
-      panels.forEach((q) => !q.seen && box.top < vh * 0.5 && q.el.offsetLeft - p * dist < window.innerWidth * 0.85 && drawPanel(q));
     });
-    const layout = () => {
-      if (wide.matches) draw();
-      else gsap.set([pin, track], { clearProps: 'all' });
-    };
-    wide.addEventListener('change', layout);
-    window.addEventListener('resize', layout);
-    tuesdayIsDark = () => (wide.matches ? state.p > 0.62 : scene.getBoundingClientRect().top < -scene.offsetHeight * 0.55);
-    gsap.to('.panel [data-art="record"] .spin', { rotation: 360, svgOrigin: '0 0', duration: 8, repeat: -1, ease: 'none' });
+    onStage('.tuesday', () => {
+      spin.play();
+      if (!wide.matches) return;
+      if (reduce) dusk.progress(1);
+      else dusk.timeScale(1 / 8).play();
+      panels.forEach((p, i) => gsap.delayedCall(reduce ? 0 : 0.2 + i * 1.3, drawPanel, [p]));
+    }, () => spin.pause());
+    watchers.push((vh) => {
+      if (wide.matches || scene.getBoundingClientRect().top > vh) return;
+      panels.forEach((p) => !p.seen && p.el.getBoundingClientRect().top < vh * 0.8 && drawPanel(p));
+    });
+    wide.addEventListener('change', () => {
+      const at = dusk.progress();
+      dusk.progress(0);
+      if (wide.matches) dusk.progress(at);
+      else gsap.set(pin, { clearProps: 'all' });
+    });
+    tuesdayIsDark = () => (wide.matches ? dark : scene.getBoundingClientRect().top < -scene.offsetHeight * 0.55);
+    const spin = gsap.to('.panel [data-art="record"] .spin', { paused: true, rotation: 360, svgOrigin: '0 0', duration: 8, repeat: -1, ease: 'none' });
   })();
 
   /* ------------------------------------------------------------------------
@@ -801,15 +630,26 @@
     });
 
     const svg = $('.hoedown__lights');
+    let builtFor = 0;
+    let twinkles = [];
+    let lit = false;
+    const light = (on) => {
+      lit = on;
+      twinkles.forEach((b) => b.paused(!on));
+    };
+    onStage('.hoedown', () => light(true), () => light(false));
     const build = () => {
       const w = section.clientWidth;
+      if (w === builtFor) return;
+      builtFor = w;
+      twinkles.forEach((b) => b.kill());
       const h = svg.clientHeight || 220;
       svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
       const strands = [
         { y0: 8, sag: h * 0.6, count: Math.round(w / 64) },
         { y0: -10, sag: h * 0.92, count: Math.round(w / 84), offset: 0.5 },
       ];
-      let out = `<defs><filter id="bulbGlow" x="-300%" y="-300%" width="700%" height="700%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+      let out = `<defs><radialGradient id="bulbGlow"><stop offset="0" stop-color="#ffe2ad" stop-opacity=".6"/><stop offset=".4" stop-color="#ffe2ad" stop-opacity=".2"/><stop offset="1" stop-color="#ffe2ad" stop-opacity="0"/></radialGradient></defs>`;
       strands.forEach((st, si) => {
         out += `<path d="M-20 ${st.y0} Q${w / 2} ${st.y0 + st.sag * 2} ${w + 20} ${st.y0}" fill="none" stroke="rgba(237,229,214,.18)" stroke-width="1"/>`;
         for (let i = 0; i < st.count; i++) {
@@ -817,12 +657,12 @@
           const x = (1 - t) * (1 - t) * -20 + 2 * (1 - t) * t * (w / 2) + t * t * (w + 20);
           const y = (1 - t) * (1 - t) * st.y0 + 2 * (1 - t) * t * (st.y0 + st.sag * 2) + t * t * st.y0;
           out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><rect x="-1.5" y="-1" width="3" height="4" fill="rgba(237,229,214,.3)"/>` +
-            `<circle class="bulb" cx="0" cy="8" r="${si ? 3.4 : 4}" fill="${(i + si) % 3 ? '#ffe2ad' : '#fff1d8'}" filter="url(#bulbGlow)"/></g>`;
+            `<g class="bulb"><circle cx="0" cy="8" r="18" fill="url(#bulbGlow)"/><circle cx="0" cy="8" r="${si ? 3.4 : 4}" fill="${(i + si) % 3 ? '#ffe2ad' : '#fff1d8'}"/></g></g>`;
         }
       });
       svg.innerHTML = out;
-      $$('.bulb', svg).forEach((b) =>
-        gsap.fromTo(b, { opacity: 0.95 }, { opacity: () => gsap.utils.random(0.55, 0.85), duration: () => gsap.utils.random(1.2, 3), repeat: -1, yoyo: true, ease: 'sine.inOut', delay: Math.random() * 2 })
+      twinkles = $$('.bulb', svg).map((b) =>
+        gsap.fromTo(b, { opacity: 0.95 }, { paused: !lit, opacity: () => gsap.utils.random(0.55, 0.85), duration: () => gsap.utils.random(1.2, 3), repeat: -1, yoyo: true, ease: 'sine.inOut', delay: Math.random() * 2 })
       );
     };
     build();
@@ -847,7 +687,8 @@
     once('.visit__title', () => rise(chars, { stagger: 0.05, duration: reduce ? 0.01 : 1.5 }), 15);
 
     const card = $$('.card');
-    reveal('.card-wrap', card, { rotationX: 14, y: 80, opacity: 0, transformOrigin: '50% 100%', duration: 1.4, ease: 'expo.out' }, 12);
+    gsap.set(card, { transformPerspective: 1600 });
+    card.forEach((c) => reveal(c, c, { rotationX: 14, y: 60, opacity: 0, transformOrigin: '50% 100%', duration: 1.4, ease: 'expo.out' }, 12));
 
     const seal = $('.card__seal');
     gsap.set(seal, { scale: 1.8, opacity: 0, rotation: 8 });
@@ -869,7 +710,8 @@
       });
     }
 
-    reveal('.visit__grid', ['.getting', '.faq'], { y: 50, opacity: 0, stagger: 0.15 });
+    /* move what's inside, never a box that holds a .stop, or the stop moves with it */
+    ['.getting', '.faq'].forEach((s) => reveal(s, `${s} > :not(.stop)`, { y: 40, opacity: 0, stagger: 0.06 }));
     $$('.faq details').forEach((d) => {
       const p = $('p', d);
       d.addEventListener('toggle', () => {
@@ -916,8 +758,6 @@
     });
   })();
 
-  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-  window.scrollTo(0, 0);
   look();
   runLoader();
 

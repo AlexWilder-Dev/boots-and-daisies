@@ -91,7 +91,7 @@
 
     resize() {
       const r = this.c.getBoundingClientRect();
-      if (!r.width) return;
+      if (!r.width || (r.width === this.w && r.height === this.h)) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       this.w = r.width;
       this.h = r.height;

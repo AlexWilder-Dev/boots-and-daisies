@@ -25,8 +25,10 @@
     }
     resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      this.w = window.innerWidth;
-      this.h = window.innerHeight;
+      const { clientWidth: w, clientHeight: h } = this.c;
+      if (w === this.w && h === this.h) return; // a phone's address bar coming and going
+      this.w = w;
+      this.h = h;
       this.c.width = this.w * dpr;
       this.c.height = this.h * dpr;
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -181,6 +183,7 @@
     }
     resize() {
       const r = this.c.getBoundingClientRect();
+      if (r.width === this.w && r.height === this.h) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       this.w = r.width;
       this.h = r.height;

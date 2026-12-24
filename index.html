@@ -32,15 +32,15 @@
   <div class="grain" aria-hidden="true"></div>
 
   <header class="nav">
-    <a class="nav__brand" href="#top" data-scroll aria-label="Boots and Daisies, back to top">
+    <a class="nav__brand" href="#top" aria-label="Boots and Daisies, back to top">
       <span class="nav__mark" data-art="mark"></span>
       <span class="nav__name">Boots <small>and</small> Daisies</span>
     </a>
     <nav class="nav__links" aria-label="Main">
-      <a href="#class" data-scroll>The class</a>
-      <a href="#steps" data-scroll>A first lesson</a>
-      <a href="#tuesday" data-scroll>Tuesdays</a>
-      <a href="#visit" data-scroll>Classes</a>
+      <a href="#class">The class</a>
+      <a href="#steps">A first lesson</a>
+      <a href="#tuesday">Tuesdays</a>
+      <a href="#visit">Classes</a>
     </nav>
     <a class="nav__cta" href="https://bookwhen.com/bootsanddaisies" target="_blank" rel="noopener">Book a class</a>
   </header>
@@ -48,7 +48,8 @@
   <main id="top">
 
     <!-- 1. HERO: the logo, come to life -->
-    <section class="hero snap" aria-label="Boots and Daisies">
+    <section class="hero" aria-label="Boots and Daisies">
+      <i class="stop" aria-hidden="true"></i>
       <div class="hero__glow" aria-hidden="true"></div>
       <h1 class="hero__lockup" aria-label="Boots and Daisies"></h1>
       <div class="hero__left">
@@ -63,7 +64,8 @@
     </section>
 
     <!-- 2. THE CLASS -->
-    <section class="class snap" id="class">
+    <section class="class" id="class">
+      <i class="stop" aria-hidden="true"></i>
       <div class="class__pin">
         <span class="ornament" data-art="ornament"></span>
         <p class="label"><span>01</span><i></i><span>The class</span></p>
@@ -80,14 +82,13 @@
     </section>
 
     <!-- 3. A FIRST LESSON -->
-    <section class="steps scene" id="steps" style="--stops: 2" aria-label="Learn the grapevine">
-      <i class="stop" style="--i: 0" aria-hidden="true"></i>
-      <i class="stop" style="--i: 1" aria-hidden="true"></i>
-      <div class="steps__pin scene__view">
+    <section class="steps slide" id="steps" aria-label="Learn the grapevine">
+      <i class="stop" aria-hidden="true"></i>
+      <div class="steps__pin">
         <div class="steps__head">
           <p class="label"><span>02</span><i></i><span>A first lesson</span></p>
           <h2 class="steps__title">The <em>grapevine</em></h2>
-          <p class="steps__intro">Four counts to the right, then scroll on for four back to the left.</p>
+          <p class="steps__intro">Four counts to the right, four back to the left.</p>
         </div>
 
         <div class="countin" aria-hidden="true">
@@ -126,56 +127,54 @@
     </section>
 
     <!-- 4. GOOD FOR YOU -->
-    <section class="love scene" id="love" style="--stops: 3" aria-label="Why line dancing is good for you">
-      <i class="stop" style="--i: 0" aria-hidden="true"></i>
-      <i class="stop" style="--i: 1" aria-hidden="true"></i>
-      <i class="stop" style="--i: 2" aria-hidden="true"></i>
-      <div class="love__pin scene__view">
+    <section class="love slide" id="love" aria-label="Why line dancing is good for you">
+      <i class="stop" aria-hidden="true"></i>
+      <div class="love__pin">
         <div class="love__text">
           <p class="label"><span>03</span><i></i><span>Good for you</span></p>
           <h2 class="love__title">It loves you <em>back.</em></h2>
+          <div class="love__tabs" role="group" aria-label="Good for your…">
+            <button type="button" aria-pressed="true">Body</button>
+            <button type="button" aria-pressed="false">Mind</button>
+            <button type="button" aria-pressed="false">Heart</button>
+          </div>
           <div class="love__reasons">
             <div class="group">
-              <p class="group__name label">For the body</p>
               <div class="reason"><b>Balance</b><p>Steadier on your feet, one heel-and-toe at a time.</p></div>
               <div class="reason"><b>Coordination</b><p>Left, right, turn, clap. Your brain and your boots, in step.</p></div>
               <div class="reason"><b>Fitness</b><p>An hour of cardio that never once feels like the gym.</p></div>
             </div>
             <div class="group">
-              <p class="group__name label">For the mind</p>
               <div class="reason"><b>Memory</b><p>Every routine is a small puzzle to learn by heart.</p></div>
               <div class="reason"><b>Rhythm</b><p>Week by week, the music starts to live in your feet.</p></div>
               <div class="reason"><b>Mood</b><p>It's very hard to leave a line dance in a bad mood.</p></div>
             </div>
             <div class="group">
-              <p class="group__name label">For the heart</p>
               <div class="reason"><b>Confidence</b><p>Week one, a little wobbly. Week four, calling the steps.</p></div>
               <div class="reason"><b>Community</b><p>Strangers when you arrive. Friends by the last song.</p></div>
               <div class="reason"><b>Joy</b><p>Which is, really, the whole point.</p></div>
             </div>
           </div>
-          <div class="love__meter" aria-hidden="true"><span></span></div>
         </div>
         <div class="love__flower" aria-hidden="true"><div class="love__daisy"></div></div>
       </div>
     </section>
 
     <!-- 5. A TUESDAY IN FULHAM -->
-    <section class="tuesday scene" id="tuesday" style="--stops: 3" aria-label="A Tuesday in Fulham">
-      <i class="stop" style="--i: 0" aria-hidden="true"></i>
-      <i class="stop" style="--i: 1" aria-hidden="true"></i>
-      <i class="stop" style="--i: 2" aria-hidden="true"></i>
-      <div class="tuesday__pin scene__view">
+    <section class="tuesday slide" id="tuesday" aria-label="A Tuesday in Fulham">
+      <div class="tuesday__pin">
         <div class="tuesday__sky" aria-hidden="true">
           <div class="tuesday__sun"></div>
           <div class="tuesday__stars"></div>
         </div>
         <div class="tuesday__clock" aria-hidden="true"><span class="tuesday__time">7:30</span><small>pm</small></div>
         <div class="tuesday__track">
+          <div class="page">
+          <i class="stop" aria-hidden="true"></i><i class="stop stop--tail" aria-hidden="true"></i>
           <article class="panel panel--intro">
             <p class="label"><span>04</span><i></i><span>A Tuesday in Fulham</span></p>
             <h2>How the evening <em>goes.</em></h2>
-            <p class="panel__hint">Keep scrolling, and watch the night unfold.</p>
+            <p class="panel__hint">Half seven to quarter to nine.</p>
           </article>
           <article class="panel">
             <div class="panel__art" data-art="river"></div>
@@ -189,6 +188,9 @@
             <h3>Boots on. Or trainers.</h3>
             <p>Wear anything you're comfortable moving in: gym kit, your favourite flares, a cowboy hat if you're feeling it.</p>
           </article>
+          </div>
+          <div class="page page--late">
+          <i class="stop" aria-hidden="true"></i><i class="stop stop--tail" aria-hidden="true"></i>
           <article class="panel">
             <div class="panel__art" data-art="prints"></div>
             <span class="panel__when label">7.45pm</span>
@@ -207,38 +209,46 @@
             <h3>Leave grinning</h3>
             <p>Lighter on your feet, and already looking forward to next Tuesday.</p>
           </article>
+          </div>
         </div>
         <div class="tuesday__progress" aria-hidden="true"><span></span></div>
       </div>
     </section>
 
     <!-- 6. HOEDOWN -->
-    <section class="hoedown snap" id="hoedown" aria-label="Hoedown nights">
+    <section class="hoedown" id="hoedown" aria-label="Hoedown nights">
       <canvas class="hoedown__disco" aria-hidden="true"></canvas>
       <svg class="hoedown__lights" aria-hidden="true"></svg>
       <div class="hoedown__inner">
+        <div class="page">
+        <i class="stop" aria-hidden="true"></i><i class="stop stop--tail" aria-hidden="true"></i>
         <p class="label label--light"><span>05</span><i></i><span>After dark</span></p>
         <h2 class="hoedown__title" data-split>Hoedown</h2>
         <p class="hoedown__lede">Every so often the class becomes a full <em>hoedown</em>: a line dancing class and social for every level, with no partner or experience needed.</p>
+        </div>
+        <div class="page">
+        <i class="stop" aria-hidden="true"></i><i class="stop stop--tail" aria-hidden="true"></i>
         <div class="hoedown__cols">
           <div class="hcol"><span class="hcol__num">i.</span><b>Dust off your boots</b><p>Grab your hat. Easy routines, taught from the very first step.</p></div>
           <div class="hcol"><span class="hcol__num">ii.</span><b>Bring the whole crew</b><p>Birthdays, work dos, hen parties, the group chat. Everyone's welcome.</p></div>
           <div class="hcol"><span class="hcol__num">iii.</span><b>Be quick</b><p>They sell out fast. Follow along on Instagram to hear about the next one.</p></div>
         </div>
         <a class="btn btn--light" href="https://www.instagram.com/bootsanddaisies/" target="_blank" rel="noopener"><span>Follow on Instagram</span></a>
+        </div>
       </div>
     </section>
 
     <!-- 7. CLASSES & BOOKING -->
-    <section class="visit snap" id="visit" aria-label="Classes and booking">
+    <section class="visit" id="visit" aria-label="Classes and booking">
+      <div class="visit__book">
       <div class="visit__dawn" aria-hidden="true"></div>
+        <div class="page">
+        <i class="stop" aria-hidden="true"></i><i class="stop stop--tail" aria-hidden="true"></i>
       <div class="visit__head">
         <p class="label"><span>06</span><i></i><span>Come and dance</span></p>
         <h2 class="visit__title"><span data-split>Saddle</span> <em data-split>up.</em></h2>
       </div>
 
-      <div class="card-wrap">
-        <div class="cards">
           <div class="card">
             <p class="card__kicker label">Every Tuesday</p>
             <p class="card__brand">Boots <small>and</small> Daisies</p>
@@ -251,6 +261,9 @@
             <p class="card__note">Total beginners and seasoned boot-scooters alike. No partner, no experience, all abilities welcome.</p>
             <div class="card__seal" data-art="seal"></div>
           </div>
+        </div>
+        <div class="page">
+        <i class="stop" aria-hidden="true"></i><i class="stop stop--tail" aria-hidden="true"></i>
           <div class="card">
             <p class="card__kicker label">Daytime, in Putney</p>
             <p class="card__brand">Boots <small>and</small> Babies</p>
@@ -262,48 +275,55 @@
             </dl>
             <p class="card__note">Bring your baby in a sling or carrier, or keep them cosy in the pram while you dance.</p>
           </div>
-        </div>
         <a class="btn btn--solid" href="https://bookwhen.com/bootsanddaisies" target="_blank" rel="noopener"><span>Book on Bookwhen</span></a>
         <p class="visit__note">Classes are booked through Bookwhen, where you'll always find the latest dates, times and spaces.</p>
       </div>
 
+      </div>
+
+      <div class="visit__more">
+      <i class="stop" aria-hidden="true"></i><i class="stop stop--tail" aria-hidden="true"></i>
       <div class="visit__grid">
-        <div class="getting">
+        <div class="getting page">
+        <i class="stop stop--small" aria-hidden="true"></i>
           <h3>Finding us</h3>
           <p><b>Tuesday classes</b><br>Nuffield Health Fulham Fitness and Wellbeing Centre, Stevenage Road, London SW6&nbsp;6PF</p>
           <a class="link" href="https://www.google.com/maps/search/?api=1&amp;query=51.4771405%2C-0.2221572&amp;query_place_id=ChIJxTjQEaYPdkgRAJirGTTZmyU" target="_blank" rel="noopener">Open in maps</a>
           <p class="getting__gap"><b>Boots and Babies</b><br>St Mary's Church, Putney High Street, London SW15&nbsp;1SN</p>
           <a class="link" href="https://www.google.com/maps/search/?api=1&amp;query=St+Mary%27s+Church+Putney+High+Street+London+SW15+1SN" target="_blank" rel="noopener">Open in maps</a>
         </div>
-        <div class="faq">
+        <div class="faq page">
+        <i class="stop stop--small" aria-hidden="true"></i><i class="stop stop--tail stop--small" aria-hidden="true"></i>
           <h3>Questions</h3>
-          <details>
+          <details name="faq">
             <summary>Do I need a partner?</summary>
             <p>No. It's line dancing: everyone dances together, in lines. Come on your own, bring a friend, or bring the whole group chat.</p>
           </details>
-          <details>
+          <details name="faq">
             <summary>I've never done this. Is that all right?</summary>
             <p>Completely. Whether you're a total beginner or already know your way around the dance floor, all abilities are welcome.</p>
           </details>
-          <details>
+          <details name="faq">
             <summary>What should I wear?</summary>
             <p>Anything you're comfortable doing light movement in. Trainers are perfect; cowboy boots are a bonus.</p>
           </details>
-          <details>
+          <details name="faq">
             <summary>Can I bring my baby?</summary>
             <p>Yes, that's what Boots and Babies is for: a daytime class in Putney for mums and their little ones, in a sling, carrier or pram.</p>
           </details>
-          <details>
+          <details name="faq">
             <summary>How do I book?</summary>
             <p>Through Bookwhen. Spaces are limited, so it's worth booking ahead.</p>
           </details>
         </div>
       </div>
+      </div>
     </section>
   </main>
 
   <!-- 8. FOOTER -->
-  <footer class="footer snap snap--end">
+  <footer class="footer">
+    <i class="stop stop--end" aria-hidden="true"></i>
     <div class="footer__top">
       <p class="footer__lede">Pull on your boots.<br>Pick a daisy.<br><em>Let's dance.</em></p>
       <div class="footer__links">
@@ -316,7 +336,7 @@
     <canvas class="meadow meadow--footer" aria-hidden="true"></canvas>
     <div class="footer__base">
       <p class="footer__meta label">Boots and Daisies · Line dancing in Fulham, London</p>
-      <a class="footer__top-link label" href="#top" data-scroll>Back to top</a>
+      <a class="footer__top-link label" href="#top">Back to top</a>
     </div>
   </footer>
 

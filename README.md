@@ -22,9 +22,9 @@ The design follows Daisy's existing branding:
 | **Loader** | A daisy plays *loves me, loves me not*. It always ends on *loves me*. |
 | **Hero** | Her logo comes to life. The lettering is inked in and filled with colour, and a bouquet of daisies grows out of the orchid boot. |
 | **The class** | The intro comes into focus word by word, then four quick facts. |
-| **A first lesson** | *Five, six, seven, eight*, then boot prints dance a grapevine at tempo: four counts right, then scroll on for four back to the left. |
-| **It loves you back** | A giant pink daisy turns through nine reasons line dancing is good for you, three at a time: body, mind and heart. |
-| **A Tuesday in Fulham** | A sideways scroll through class night. Ink drawings draw themselves while the clock runs from 7:30 to 8:45 and the light fades to a plum night. On phones it reads straight down the page. |
+| **A first lesson** | *Five, six, seven, eight*, then boot prints dance a grapevine at tempo: four counts right, four back to the left. |
+| **It loves you back** | A giant pink daisy turns by itself through nine reasons line dancing is good for you: body, mind and heart. Tap one to choose. |
+| **A Tuesday in Fulham** | Class night in five moments. Ink drawings draw themselves while the clock runs from 7:30 to 8:45 and the light fades to a plum night. On phones it takes two slides. |
 | **Hoedown** | Warm festoon lights and a slowly turning mirror ball. |
 | **Saddle up** | Two class cards (the Tuesday class and Boots and Babies), Bookwhen booking, directions and FAQs. |
 | **Footer** | Daisies by night and her links. |
@@ -33,9 +33,15 @@ Petals drift with your scroll speed, and clicking anywhere lets a few more go.
 
 ## How the scrolling works
 
-One swipe moves one slide, however gently or hard you do it. The browser does all the scrolling, using CSS scroll snapping (see "Scrolling" at the top of `css/style.css`). `oneSwipeOneStop` in `js/main.js` only chooses which snap points are available while a finger or wheel is moving, and finishes a move if the browser undoes it. Links, keys, find-in-page and the scrollbar are left to the browser, and sections taller than the screen (classes, FAQs) scroll freely.
+One swipe moves one slide. The browser does it all with CSS scroll snapping (see "Scrolling" at the top of `css/style.css`): the page has a set of fixed stops, one screen apart, and each scene plays by itself when it arrives. Nothing is tied to how far you've scrolled.
 
-To add a stop to a pinned scene, add another `<i class="stop">` and raise that section's `--stops`. Keep stops out of anything with `overflow: hidden`, or the page won't see them.
+The single exception is a few lines in `js/main.js` for Chrome with a mouse or trackpad, which otherwise slides back if you scroll less than half a screen.
+
+If you change a section, keep to three rules:
+
+- Stops (`<i class="stop">`) stay one screen apart. On small screens, longer sections are split into `.page` blocks for this.
+- Never put a stop inside something with `overflow: hidden`. Use `overflow: clip`.
+- Never animate a box that contains a stop. Animate what's inside it.
 
 ## Changing the details
 
@@ -67,7 +73,7 @@ css/style.css     palette, type and layout for every scene
 js/art.js         hand-coded SVG illustrations (daisy, boot, line drawings, seal)
 js/meadow.js      the living daisy meadow (canvas)
 js/fx.js          drifting petals and the mirror ball
-js/main.js        choreography for every scene, and one-swipe-one-stop
+js/main.js        choreography for every scene
 vendor/           GSAP (bundled so it works offline)
 assets/           favicon and link-preview image
 ```
