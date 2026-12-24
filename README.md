@@ -22,16 +22,20 @@ The design follows Daisy's existing branding:
 | **Loader** | A daisy plays *loves me, loves me not*. It always ends on *loves me*. |
 | **Hero** | Her logo comes to life. The lettering is inked in and filled with colour, and a bouquet of daisies grows out of the orchid boot. |
 | **The class** | The intro comes into focus word by word, then four quick facts. |
-| **A first lesson** | *Five, six, seven, eight*, then scroll-driven boot prints walk you through a full grapevine. |
-| **It loves you back** | A giant pink daisy turns petal by petal through nine reasons line dancing is good for you. |
-| **A Tuesday in Fulham** | A sideways scroll through class night. Ink drawings draw themselves while the clock runs from 7:30 to 8:45 and the light fades to a plum night. |
+| **A first lesson** | *Five, six, seven, eight*, then boot prints dance a grapevine at tempo: four counts right, then scroll on for four back to the left. |
+| **It loves you back** | A giant pink daisy turns through nine reasons line dancing is good for you, three at a time: body, mind and heart. |
+| **A Tuesday in Fulham** | A sideways scroll through class night. Ink drawings draw themselves while the clock runs from 7:30 to 8:45 and the light fades to a plum night. On phones it reads straight down the page. |
 | **Hoedown** | Warm festoon lights and a slowly turning mirror ball. |
 | **Saddle up** | Two class cards (the Tuesday class and Boots and Babies), Bookwhen booking, directions and FAQs. |
 | **Footer** | Daisies by night and her links. |
 
 Petals drift with your scroll speed, and clicking anywhere lets a few more go.
 
-**Scroll control.** The pinned scenes (the class intro, the grapevine, the turning daisy and the Tuesday timeline) are made of beats. Inside them, one swipe or wheel gesture moves at most one beat; keep pushing and it lets you through after about a second. When you stop scrolling, the page settles on the beat you were heading for. Arrow keys, Page Up/Down and space step beat by beat. Everywhere else scrolls freely.
+## How the scrolling works
+
+One swipe moves one slide, however gently or hard you do it. The browser does all the scrolling, using CSS scroll snapping (see "Scrolling" at the top of `css/style.css`). `oneSwipeOneStop` in `js/main.js` only chooses which snap points are available while a finger or wheel is moving, and finishes a move if the browser undoes it. Links, keys, find-in-page and the scrollbar are left to the browser, and sections taller than the screen (classes, FAQs) scroll freely.
+
+To add a stop to a pinned scene, add another `<i class="stop">` and raise that section's `--stops`. Keep stops out of anything with `overflow: hidden`, or the page won't see them.
 
 ## Changing the details
 
@@ -63,12 +67,11 @@ css/style.css     palette, type and layout for every scene
 js/art.js         hand-coded SVG illustrations (daisy, boot, line drawings, seal)
 js/meadow.js      the living daisy meadow (canvas)
 js/fx.js          drifting petals and the mirror ball
-js/main.js        choreography: smooth scroll + every scroll-driven scene
-vendor/           GSAP + ScrollTrigger and Lenis (bundled so it works offline)
+js/main.js        choreography for every scene, and one-swipe-one-stop
+vendor/           GSAP (bundled so it works offline)
 assets/           favicon and link-preview image
 ```
 
-- Smooth scrolling: [Lenis](https://github.com/darkroomengineering/lenis) (MIT)
-- Animation: [GSAP](https://gsap.com) with ScrollTrigger (free under the GSAP standard licence)
+- Animation: [GSAP](https://gsap.com) (free under the GSAP standard licence)
 - Type: Fraunces and Jost from Google Fonts
 - Respects *reduce motion* settings: animations calm down and everything appears instantly.

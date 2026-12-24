@@ -48,7 +48,7 @@
   <main id="top">
 
     <!-- 1. HERO: the logo, come to life -->
-    <section class="hero" aria-label="Boots and Daisies">
+    <section class="hero snap" aria-label="Boots and Daisies">
       <div class="hero__glow" aria-hidden="true"></div>
       <h1 class="hero__lockup" aria-label="Boots and Daisies"></h1>
       <div class="hero__left">
@@ -63,7 +63,7 @@
     </section>
 
     <!-- 2. THE CLASS -->
-    <section class="class" id="class">
+    <section class="class snap" id="class">
       <div class="class__pin">
         <span class="ornament" data-art="ornament"></span>
         <p class="label"><span>01</span><i></i><span>The class</span></p>
@@ -80,12 +80,14 @@
     </section>
 
     <!-- 3. A FIRST LESSON -->
-    <section class="steps" id="steps" aria-label="Learn the grapevine">
-      <div class="steps__pin">
+    <section class="steps scene" id="steps" style="--stops: 2" aria-label="Learn the grapevine">
+      <i class="stop" style="--i: 0" aria-hidden="true"></i>
+      <i class="stop" style="--i: 1" aria-hidden="true"></i>
+      <div class="steps__pin scene__view">
         <div class="steps__head">
           <p class="label"><span>02</span><i></i><span>A first lesson</span></p>
           <h2 class="steps__title">The <em>grapevine</em></h2>
-          <p class="steps__intro">Every dance starts somewhere. Keep scrolling, and let your feet follow.</p>
+          <p class="steps__intro">Four counts to the right, then scroll on for four back to the left.</p>
         </div>
 
         <div class="countin" aria-hidden="true">
@@ -124,21 +126,33 @@
     </section>
 
     <!-- 4. GOOD FOR YOU -->
-    <section class="love" id="love" aria-label="Why line dancing is good for you">
-      <div class="love__pin">
+    <section class="love scene" id="love" style="--stops: 3" aria-label="Why line dancing is good for you">
+      <i class="stop" style="--i: 0" aria-hidden="true"></i>
+      <i class="stop" style="--i: 1" aria-hidden="true"></i>
+      <i class="stop" style="--i: 2" aria-hidden="true"></i>
+      <div class="love__pin scene__view">
         <div class="love__text">
           <p class="label"><span>03</span><i></i><span>Good for you</span></p>
           <h2 class="love__title">It loves you <em>back.</em></h2>
           <div class="love__reasons">
-            <div class="reason"><b>Balance</b><p>Steadier on your feet, one heel-and-toe at a time.</p></div>
-            <div class="reason"><b>Coordination</b><p>Left, right, turn, clap. Your brain and your boots, in step.</p></div>
-            <div class="reason"><b>Fitness</b><p>An hour of cardio that never once feels like the gym.</p></div>
-            <div class="reason"><b>Memory</b><p>Every routine is a small puzzle to learn by heart.</p></div>
-            <div class="reason"><b>Rhythm</b><p>Week by week, the music starts to live in your feet.</p></div>
-            <div class="reason"><b>Mood</b><p>It's very hard to leave a line dance in a bad mood.</p></div>
-            <div class="reason"><b>Confidence</b><p>Week one, a little wobbly. Week four, calling the steps.</p></div>
-            <div class="reason"><b>Community</b><p>Strangers when you arrive. Friends by the last song.</p></div>
-            <div class="reason"><b>Joy</b><p>Which is, really, the whole point.</p></div>
+            <div class="group">
+              <p class="group__name label">For the body</p>
+              <div class="reason"><b>Balance</b><p>Steadier on your feet, one heel-and-toe at a time.</p></div>
+              <div class="reason"><b>Coordination</b><p>Left, right, turn, clap. Your brain and your boots, in step.</p></div>
+              <div class="reason"><b>Fitness</b><p>An hour of cardio that never once feels like the gym.</p></div>
+            </div>
+            <div class="group">
+              <p class="group__name label">For the mind</p>
+              <div class="reason"><b>Memory</b><p>Every routine is a small puzzle to learn by heart.</p></div>
+              <div class="reason"><b>Rhythm</b><p>Week by week, the music starts to live in your feet.</p></div>
+              <div class="reason"><b>Mood</b><p>It's very hard to leave a line dance in a bad mood.</p></div>
+            </div>
+            <div class="group">
+              <p class="group__name label">For the heart</p>
+              <div class="reason"><b>Confidence</b><p>Week one, a little wobbly. Week four, calling the steps.</p></div>
+              <div class="reason"><b>Community</b><p>Strangers when you arrive. Friends by the last song.</p></div>
+              <div class="reason"><b>Joy</b><p>Which is, really, the whole point.</p></div>
+            </div>
           </div>
           <div class="love__meter" aria-hidden="true"><span></span></div>
         </div>
@@ -147,8 +161,11 @@
     </section>
 
     <!-- 5. A TUESDAY IN FULHAM -->
-    <section class="tuesday" id="tuesday" aria-label="A Tuesday in Fulham">
-      <div class="tuesday__pin">
+    <section class="tuesday scene" id="tuesday" style="--stops: 3" aria-label="A Tuesday in Fulham">
+      <i class="stop" style="--i: 0" aria-hidden="true"></i>
+      <i class="stop" style="--i: 1" aria-hidden="true"></i>
+      <i class="stop" style="--i: 2" aria-hidden="true"></i>
+      <div class="tuesday__pin scene__view">
         <div class="tuesday__sky" aria-hidden="true">
           <div class="tuesday__sun"></div>
           <div class="tuesday__stars"></div>
@@ -196,7 +213,7 @@
     </section>
 
     <!-- 6. HOEDOWN -->
-    <section class="hoedown" id="hoedown" aria-label="Hoedown nights">
+    <section class="hoedown snap" id="hoedown" aria-label="Hoedown nights">
       <canvas class="hoedown__disco" aria-hidden="true"></canvas>
       <svg class="hoedown__lights" aria-hidden="true"></svg>
       <div class="hoedown__inner">
@@ -213,7 +230,7 @@
     </section>
 
     <!-- 7. CLASSES & BOOKING -->
-    <section class="visit" id="visit" aria-label="Classes and booking">
+    <section class="visit snap" id="visit" aria-label="Classes and booking">
       <div class="visit__dawn" aria-hidden="true"></div>
       <div class="visit__head">
         <p class="label"><span>06</span><i></i><span>Come and dance</span></p>
@@ -286,7 +303,7 @@
   </main>
 
   <!-- 8. FOOTER -->
-  <footer class="footer">
+  <footer class="footer snap snap--end">
     <div class="footer__top">
       <p class="footer__lede">Pull on your boots.<br>Pick a daisy.<br><em>Let's dance.</em></p>
       <div class="footer__links">
@@ -304,8 +321,6 @@
   </footer>
 
   <script src="vendor/gsap.min.js"></script>
-  <script src="vendor/ScrollTrigger.min.js"></script>
-  <script src="vendor/lenis.min.js"></script>
   <script src="js/art.js"></script>
   <script src="js/meadow.js"></script>
   <script src="js/fx.js"></script>

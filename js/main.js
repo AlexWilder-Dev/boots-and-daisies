@@ -1,7 +1,9 @@
 /* ==========================================================================
    Boots & Daisies — choreography
-   Smooth scroll (Lenis) + GSAP ScrollTrigger. Motion is slow and deliberate:
-   letters rise through masks, ink lines draw themselves, daisies unfurl.
+   The browser owns the scroll (see "Scrolling" in style.css). Nothing in here
+   moves it or intercepts it: this script only reads the position and draws.
+   Motion is slow and deliberate: letters rise through masks, ink lines draw
+   themselves, daisies unfurl.
    ========================================================================== */
 (function () {
   const BD = window.BD;
@@ -10,7 +12,6 @@
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-  gsap.registerPlugin(ScrollTrigger);
   gsap.defaults({ ease: 'power3.out' });
 
   const strip = (svg) => svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
@@ -63,41 +64,226 @@
     gsap.fromTo(chars, { yPercent: 110 }, Object.assign({ yPercent: 0, duration: 1.5, ease: 'expo.out', stagger: 0.035 }, opts));
 
   /* ------------------------------------------------------------------------
-     Smooth scroll
+     Reading the scroll
      ------------------------------------------------------------------------ */
-  let lenis = null;
-  let scrollGuard = () => true; // replaced by the scene controller further down
-  let autoScrolling = false; // true while a nav link is carrying you somewhere
-  const scenes = []; // pinned scenes register their resting "beats" here
-  if (!reduce && window.Lenis) {
-    lenis = new Lenis({ lerp: 0.08, smoothWheel: true, wheelMultiplier: 0.95, virtualScroll: (e) => scrollGuard(e) });
-    lenis.on('scroll', ScrollTrigger.update);
-    gsap.ticker.add((t) => lenis.raf(t * 1000));
-    gsap.ticker.lagSmoothing(0);
-    lenis.stop();
-  }
-  let autoTimer = 0;
-  const scrollToTarget = (target) => {
-    autoScrolling = true;
-    clearTimeout(autoTimer);
-    autoTimer = setTimeout(() => (autoScrolling = false), 2600);
-    if (lenis)
-      lenis.scrollTo(target, {
-        duration: 2,
-        easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
-        onComplete: () => (autoScrolling = false),
-      });
-    else {
-      const y = typeof target === 'number' ? target : target.getBoundingClientRect().top + window.scrollY;
-      window.scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' });
-    }
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const watchers = []; // each is called with (screen height, px moved) once per frame while scrolling
+  let lastScroll = window.scrollY;
+  let queued = false;
+  const look = () => {
+    queued = false;
+    const y = window.scrollY;
+    const moved = y - lastScroll;
+    lastScroll = y;
+    watchers.forEach((w) => w(window.innerHeight, moved));
   };
+  const queueLook = () => {
+    if (!queued) queued = !!requestAnimationFrame(look);
+  };
+  window.addEventListener('scroll', queueLook, { passive: true });
+  window.addEventListener('resize', queueLook);
+
+  /* how far through a scene's stops we are: 0 at the first, 1 at the second… */
+  const stopPosition = (scene, stops) => {
+    const travel = (scene.offsetHeight - scene.firstView.offsetHeight) / (stops - 1);
+    return clamp(-scene.getBoundingClientRect().top / travel, 0, stops - 1);
+  };
+  /* which stop we're heading for. It commits early in the move, so things
+     start happening as soon as you swipe rather than when the page lands. */
+  const nextStop = (now, f, last, lead = 0.12) => {
+    if (f > now + lead) return Math.min(last, Math.floor(f - lead) + 1);
+    if (f < now - lead) return Math.max(0, Math.ceil(f + lead) - 1);
+    return now;
+  };
+  $$('.scene').forEach((el) => (el.firstView = $('.scene__view', el)));
+
+  /* play something once, the first time an element comes into view */
+  const once = (el, fn, inset = 15) => {
+    const io = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      fn();
+    }, { rootMargin: `0px 0px -${inset}% 0px` });
+    io.observe(typeof el === 'string' ? $(el) : el);
+  };
+  const reveal = (trigger, targets, from, inset) => {
+    const tw = gsap.from(targets, Object.assign({ duration: 1.2, stagger: 0.1, paused: true }, from));
+    once(trigger, () => (reduce ? tw.progress(1) : tw.play()), inset);
+  };
+
+  /* ------------------------------------------------------------------------
+     One swipe, one stop
+     The browser does the scrolling and the snapping. Left alone, though, it
+     undoes gentle swipes that stop short of half-way, and a hard flick on a
+     busy phone can run straight through a stop. So while a finger or wheel is
+     moving the page, we choose which snap points exist:
+
+       - to begin with: the stop you're on and its two neighbours. There is
+         nothing further away for momentum to land on.
+       - once you've clearly set off: only the next one that way. Gentle or
+         hard, that is where it goes. Turn back and the others return.
+
+     Plus one safety net, for when the browser decides before we can: if the
+     page slides against what you just did, or parks between two stops, we
+     finish the move to that next stop. A move already going the right way is
+     never touched. The rest of the time every stop is on, so links, keys,
+     find-in-page and the scrollbar behave exactly as the browser intends.
+     ------------------------------------------------------------------------ */
+  let everyStop = () => {};
+  (function oneSwipeOneStop() {
+    const narrow = window.matchMedia('(max-width: 1000px)');
+    const all = $$('.stop, .snap, .tuesday');
+    let stops = []; // in page order. { el, a, z }: resting on el means being anywhere from a to z
+    let from = null; // the stop this gesture set off from
+    let gripped = false; // a gesture is under way
+    let touching = false;
+    let intent = 0; // which way your finger or wheel is going: 1 down, -1 up; 0 when it isn't you
+    let heading = 0; // which way we have committed to
+    let peak = 0; // furthest we've got from `from`, on `side`
+    let side = 0;
+    let carried = false; // at most one rescue per gesture
+    let lastWheel = 0;
+    let lastY = window.scrollY;
+    let timer = 0;
+
+    const measure = () => {
+      const vh = window.innerHeight;
+      stops = all
+        .filter((el) => (el.matches('.tuesday') ? narrow.matches : getComputedStyle(el).display !== 'none'))
+        .map((el) => {
+          const top = el.getBoundingClientRect().top + window.scrollY;
+          const spare = el.offsetHeight - vh;
+          /* taller than the screen: anywhere inside will do. Otherwise one exact spot. */
+          if (spare > 0) return { el, a: top, z: top + spare };
+          const at = el.classList.contains('snap--end') ? top + spare : top;
+          return { el, a: at, z: at };
+        });
+      if (from) from = stops.find((s) => s.el === from.el) || null;
+    };
+    const beside = (dir) => stops[stops.indexOf(from) + dir];
+    const only = (keep) => all.forEach((el) => el.classList.toggle('is-off', !!keep && !keep.some((s) => s && s.el === el)));
+    const head = (dir) => {
+      heading = dir;
+      only(dir && beside(dir) ? [beside(dir)] : [beside(-1), from, beside(1)]);
+    };
+    everyStop = () => {
+      intent = heading = peak = side = 0;
+      gripped = false;
+      only(null);
+    };
+
+    const carry = (to) => {
+      if (!to || carried) return;
+      carried = true;
+      window.scrollTo({ top: window.scrollY < to.a ? to.a : to.z, behavior: reduce ? 'auto' : 'smooth' });
+    };
+    const wait = (ms) => {
+      clearTimeout(timer);
+      timer = setTimeout(settled, ms);
+    };
+    function settled() {
+      if (touching) return;
+      measure();
+      const y = window.scrollY;
+      const now = stops.find((s) => y >= s.a - 4 && y <= s.z + 4);
+      if (now) {
+        from = now;
+        everyStop();
+      } else if (from && intent) {
+        carried = false;
+        carry(heading ? beside(heading) : from);
+        wait(500); // browsers can ignore this while they think you're still scrolling, so look again
+      }
+    }
+
+    const grip = (fresh) => {
+      if (!from) return;
+      carried = false;
+      /* swiping again while still gliding to the next stop: count that one as reached */
+      const next = fresh && heading && beside(heading);
+      if (next) {
+        const start = heading > 0 ? from.z : from.a;
+        const end = heading > 0 ? next.a : next.z;
+        if ((window.scrollY - start) / (end - start) >= 0.35) {
+          from = next;
+          peak = side = 0;
+          head(0);
+        }
+      }
+      if (!gripped) {
+        gripped = true;
+        if (!heading) head(0);
+      }
+    };
+
+    const go = () => {
+      const y = window.scrollY;
+      const step = Math.sign(y - lastY);
+      lastY = y;
+      wait(240);
+      if (touching && step) intent = step;
+      if (!from || !intent) return;
+      const off = y > from.z ? y - from.z : y < from.a ? y - from.a : 0;
+      const far = Math.abs(off);
+      if (Math.sign(off) !== side) peak = 0;
+      side = Math.sign(off);
+      if (side !== intent && !heading) return; // still arriving
+      if (far >= peak) {
+        peak = far;
+        if (far > 14 && heading !== side) head(side);
+        /* still turning the wheel well past the next stop: count it as reached and carry on from there */
+        const next = side && beside(side);
+        if (next && !touching && !carried && (side > 0 ? y - next.z : next.a - y) > window.innerHeight * 0.5) {
+          from = next;
+          peak = 0;
+          head(side);
+        }
+      } else if (heading && peak - far > 6 && !touching && intent === heading) {
+        carry(beside(heading)); // sliding back, but you never turned back
+      } else if (heading && peak - far > 40) head(0); // you did turn back
+    };
+
+    window.addEventListener('scroll', go, { passive: true });
+    window.addEventListener('scrollend', () => {
+      const y = window.scrollY;
+      measure();
+      if (stops.some((s) => y >= s.a - 4 && y <= s.z + 4)) settled();
+    });
+    window.addEventListener('wheel', (e) => {
+      if (!e.deltaY || e.ctrlKey) return;
+      grip(e.timeStamp - lastWheel > 200);
+      lastWheel = e.timeStamp;
+      intent = Math.sign(e.deltaY);
+    }, { passive: true });
+    window.addEventListener('touchstart', () => {
+      touching = true;
+      grip(true);
+    }, { passive: true });
+    ['touchend', 'touchcancel'].forEach((n) =>
+      window.addEventListener(n, () => {
+        touching = false;
+        wait(420);
+      }, { passive: true })
+    );
+    window.addEventListener('keydown', everyStop);
+    window.addEventListener('mousedown', everyStop);
+    window.addEventListener('resize', () => wait(300));
+    measure();
+    wait(0);
+  })();
+
   $$('a[data-scroll]').forEach((a) =>
     a.addEventListener('click', (e) => {
       const id = a.getAttribute('href');
       if (!id || id[0] !== '#') return;
       e.preventDefault();
-      scrollToTarget(id === '#top' ? 0 : $(id));
+      everyStop();
+      /* the browser picks its landing spot from the stops as last drawn, so let that happen first */
+      const travel = () => {
+        const top = id === '#top' ? 0 : $(id).getBoundingClientRect().top + window.scrollY;
+        window.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' });
+      };
+      requestAnimationFrame(() => requestAnimationFrame(travel));
     })
   );
 
@@ -105,7 +291,7 @@
      Drifting petals
      ------------------------------------------------------------------------ */
   const petals = new BD.Petals($('.petals-canvas'), { ambient: reduce ? 0 : window.innerWidth < 700 ? 5 : 9 });
-  if (lenis) lenis.on('scroll', (l) => (petals.scrollVel = l.velocity));
+  watchers.push((vh, moved) => (petals.scrollVel = clamp(moved, -40, 40)));
   document.addEventListener('click', (e) => {
     if (reduce || e.target.closest('a, button, summary, input')) return;
     petals.burst(e.clientX, e.clientY, 7, { power: 4.5, lift: 2.5 });
@@ -134,34 +320,36 @@
       gsap.fromTo(word, { yPercent: 60, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.3 });
     };
     gsap.set(svg, { scale: 0.6, rotation: -60, opacity: 0 });
-    return gsap
-      .to(svg, { scale: 1, rotation: 0, opacity: 1, duration: 1, ease: 'expo.out' })
+    const tl = gsap.timeline();
+    tl.to(svg, { scale: 1, rotation: 0, opacity: 1, duration: 0.8, ease: 'expo.out' });
+    flowerPetals.forEach((p, i) => {
+      const a = (+p.dataset.a * Math.PI) / 180;
+      const at = 0.6 + i * 0.09;
+      tl.to(p, {
+        x: Math.sin(a) * 90 + gsap.utils.random(-20, 20),
+        y: -Math.cos(a) * 90 + 140,
+        rotation: gsap.utils.random(-160, 160),
+        opacity: 0,
+        duration: 1,
+        ease: 'power2.out',
+        transformOrigin: '50% 50%',
+      }, at);
+      tl.call(() => setWord(i === flowerPetals.length - 1 ? 'loves me.' : i % 2 === 0 ? 'loves me' : 'loves me not'), null, at);
+    });
+    /* trying to scroll already? Don't make them wait. */
+    const hurry = () => tl.timeScale(5);
+    const eager = ['wheel', 'touchmove', 'keydown', 'pointerdown'];
+    eager.forEach((n) => window.addEventListener(n, hurry, { passive: true }));
+    return tl
+      .then(() => ready)
       .then(() => {
-        const pluck = gsap.timeline();
-        flowerPetals.forEach((p, i) => {
-          const a = (+p.dataset.a * Math.PI) / 180;
-          const at = i * 0.11;
-          pluck.to(p, {
-            x: Math.sin(a) * 90 + gsap.utils.random(-20, 20),
-            y: -Math.cos(a) * 90 + 140,
-            rotation: gsap.utils.random(-160, 160),
-            opacity: 0,
-            duration: 1.2,
-            ease: 'power2.out',
-            transformOrigin: '50% 50%',
-          }, at);
-          pluck.call(() => setWord(i === flowerPetals.length - 1 ? 'loves me.' : i % 2 === 0 ? 'loves me' : 'loves me not'), null, at);
-        });
-        return new Promise((r) => setTimeout(r, (pluck.duration() - 0.6) * 1000)).then(() => ready);
-      })
-      .then(() =>
-        gsap
-          .timeline()
-          .to([svg, word], { opacity: 0, y: -20, duration: 0.6, ease: 'power2.in', stagger: 0.05 })
-          .add(() => heroIntro(), 0.55)
-          .to(loader, { yPercent: -100, duration: 1.2, ease: 'expo.inOut' }, 0.45)
-          .add(() => loader.remove())
-      );
+        eager.forEach((n) => window.removeEventListener(n, hurry));
+        heroIntro();
+        gsap.timeline()
+          .to([svg, word], { opacity: 0, y: -20, duration: 0.35, ease: 'power2.in' })
+          .to(loader, { yPercent: -100, duration: 1, ease: 'expo.inOut' }, 0.1)
+          .add(() => loader.remove());
+      });
   }
 
   /* ------------------------------------------------------------------------
@@ -229,7 +417,6 @@
     if (heroPlayed) return;
     heroPlayed = true;
     document.body.classList.remove('is-loading');
-    if (lenis) lenis.start();
 
     if (reduce) {
       gsap.set(lockup.words, { strokeDashoffset: 0, fillOpacity: 1 });
@@ -237,7 +424,6 @@
       gsap.set(lockup.boot, { y: 0, opacity: 1 });
       lockup.stems.forEach((s) => (s.style.strokeDashoffset = 0));
       gsap.set([...lockup.blooms, ...lockup.leaves], { scale: 1, rotation: 0 });
-      ScrollTrigger.refresh();
       return;
     }
 
@@ -257,49 +443,34 @@
         onComplete: () => gsap.to(b, { rotation: gsap.utils.random([-4, 4]), x: gsap.utils.random(-3, 3), duration: gsap.utils.random(2.6, 4), ease: 'sine.inOut', yoyo: true, repeat: -1 }),
       }, 1.9 + i * 0.14);
     });
-    tl.to(['.hero__left', '.hero__aside', '.hero__scroll'], { opacity: 1, y: 0, duration: 1.2, stagger: 0.12 }, 2.2);
-    ScrollTrigger.refresh();
+    tl.to(['.hero__left', '.hero__aside', '.hero__scroll'], { opacity: 1, y: 0, duration: 1.2, stagger: 0.12 }, 1.6);
   }
 
-  gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } })
-    .to('.hero__lockup', { yPercent: -8, scale: 0.92, opacity: 0.2, ease: 'none' }, 0)
-    .to(['.hero__left', '.hero__aside', '.hero__scroll'], { opacity: 0, y: -30, ease: 'none' }, 0);
+  const heroOut = gsap.timeline({ paused: true })
+    .to('.hero__lockup', { yPercent: -8, scale: 0.92, opacity: 0.2, duration: 1, ease: 'none' }, 0);
+  watchers.push((vh) => {
+    if (lastScroll < vh * 1.2) heroOut.progress(clamp(lastScroll / vh));
+  });
 
   /* ------------------------------------------------------------------------
-     2. THE CLASS — words come into focus as you read
+     2. THE CLASS — words come into focus as the section arrives
      ------------------------------------------------------------------------ */
   const words = splitWords($('.class__manifesto'));
-  const mm = gsap.matchMedia();
-  mm.add({ desk: '(min-width: 1001px)', mob: '(max-width: 1000px)' }, (ctx) => {
-    const { desk } = ctx.conditions;
-    const tl = gsap.timeline({
-      scrollTrigger: desk
-        ? { trigger: '.class__pin', start: 'top top', end: '+=110%', pin: true, scrub: 0.8 }
-        : { trigger: '.class__manifesto', start: 'top 80%', end: 'bottom 45%', scrub: 0.8 },
-    }).to(words, { opacity: 1, duration: 0.4, stagger: 0.1, ease: 'none' });
-    if (!desk) return;
-    const scene = { st: tl.scrollTrigger, tl, times: () => [0, tl.duration()] };
-    scenes.push(scene);
-    return () => scenes.splice(scenes.indexOf(scene), 1);
-  });
-  gsap.from(['.class .ornament', '.class .label'], { opacity: 0, y: 20, duration: 1.2, stagger: 0.12, scrollTrigger: { trigger: '.class', start: 'top 70%' } });
-  gsap.from('.facts li', { opacity: 0, y: 30, duration: 1.2, stagger: 0.1, scrollTrigger: { trigger: '.facts', start: 'top 90%' } });
-
+  once('.class__manifesto', () => gsap.to(words, { opacity: 1, duration: 0.7, stagger: 0.035, ease: 'power1.out' }), 25);
+  reveal('.class', ['.class .ornament', '.class .label'], { opacity: 0, y: 20 }, 30);
+  reveal('.facts', '.facts li', { opacity: 0, y: 30 }, 0);
   $$('[data-count]').forEach((el) => {
     const to = +el.dataset.count;
-    const from = to === 0 ? 5 : 0;
-    const o = { v: from };
-    el.textContent = from;
-    ScrollTrigger.create({
-      trigger: el,
-      start: 'top 92%',
-      once: true,
-      onEnter: () => gsap.to(o, { v: to, duration: 1.8, ease: 'power2.out', onUpdate: () => (el.textContent = Math.round(o.v)) }),
-    });
+    if (reduce) return;
+    const o = { v: to === 0 ? 5 : 0 };
+    el.textContent = o.v;
+    once('.facts', () => gsap.to(o, { v: to, duration: 1.8, ease: 'power2.out', onUpdate: () => (el.textContent = Math.round(o.v)) }), 0);
   });
 
   /* ------------------------------------------------------------------------
-     3. A FIRST LESSON — scroll-scrubbed grapevine
+     3. A FIRST LESSON — a grapevine, danced at tempo
+     Two stops: four counts to the right, four back to the left. Scrolling
+     chooses the half; the steps themselves always play at dance speed.
      ------------------------------------------------------------------------ */
   (function steps() {
     const floor = $('.floor');
@@ -312,7 +483,9 @@
     floor.appendChild(word2);
     const callWords = [$('.floor__word'), word2];
 
-    const u = () => floor.getBoundingClientRect().width / 7;
+    /* positions are in floor units; as percentages of each element's own size
+       they hold at any screen width (a foot is 0.5 x 1.25 units, a ring 1.5) */
+    const footAt = (m) => ({ xPercent: m.x * 200, yPercent: m.y * 80, rotation: m.r });
     const start = { L: { x: -1.8, y: 0, r: -6 }, R: { x: -0.6, y: 0, r: 6 } };
     const moves = [
       { f: 'R', x: 0.6, y: 0, r: 6, name: 'Step right' },
@@ -337,18 +510,19 @@
       floor.appendChild(r);
       rings.push(r);
     });
-    ['L', 'R'].forEach((f) => gsap.set(footEl[f], { x: () => start[f].x * u(), y: () => start[f].y * u(), rotation: start[f].r }));
+    ['L', 'R'].forEach((f) => gsap.set(footEl[f], footAt(start[f])));
 
-    const T0 = 3.6;
-    const STEP = 1.25;
+    const STEP = 1.25; // timeline units per count
+    const RATE = STEP / 0.62; // …at 0.62 seconds a count
+    const T0 = 0.4 + 4 * STEP; // the count-in comes first
     const NR = { immediateRender: false };
-    const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' } });
+    const tl = gsap.timeline({ paused: true, defaults: { ease: 'power2.inOut' } });
 
-    tl.to('.steps__head', { opacity: 0.2, duration: 0.4 }, 0.4);
+    tl.to('.steps__head', { opacity: 0.2, duration: 0.5 }, 0.1);
     $$('.countin span').forEach((n, i) => {
-      const at = 0.7 + i * 0.65;
+      const at = 0.4 + i * STEP;
       tl.fromTo(n, { opacity: 0, yPercent: 30 }, { opacity: 1, yPercent: 0, duration: 0.3, ease: 'power2.out' }, at)
-        .to(n, { opacity: 0, yPercent: -30, duration: 0.25, ease: 'power2.in' }, at + 0.4);
+        .to(n, { opacity: 0, yPercent: -30, duration: 0.25, ease: 'power2.in' }, at + STEP - 0.3);
     });
     tl.to('.steps__head', { opacity: 1, duration: 0.4 }, T0 - 0.5);
     tl.fromTo(floor, { opacity: 0 }, { opacity: 1, duration: 0.5 }, T0 - 0.6);
@@ -359,17 +533,17 @@
       const from = Object.assign({}, pos[m.f]);
       const g = ghosts[i];
       g.innerHTML = BD.bootPrint(m.f);
-      gsap.set(g, { x: () => from.x * u(), y: () => from.y * u(), rotation: from.r });
+      gsap.set(g, footAt(from));
       tl.fromTo(g, { opacity: 0 }, Object.assign({ opacity: 1, duration: 0.15, ease: 'none' }, NR), at);
       tl.fromTo(
         footEl[m.f],
-        { x: () => from.x * u(), y: () => from.y * u(), rotation: from.r },
-        Object.assign({ x: () => m.x * u(), y: () => m.y * u(), rotation: m.r, duration: 0.75 }, NR),
+        footAt(from),
+        Object.assign(footAt(m), { duration: 0.75 }, NR),
         at
       );
       tl.fromTo(footEl[m.f], { scale: 1 }, Object.assign({ scale: 1.14, duration: 0.37, ease: 'power1.out' }, NR), at);
       tl.fromTo(footEl[m.f], { scale: 1.14 }, Object.assign({ scale: 1, duration: 0.3, ease: 'power3.in' }, NR), at + 0.42);
-      gsap.set(rings[i], { x: () => m.x * u(), y: () => m.y * u(), opacity: 0 });
+      gsap.set(rings[i], { xPercent: (m.x / 1.5) * 100, yPercent: (m.y / 1.5) * 100, opacity: 0 });
       tl.fromTo(rings[i], { scale: 0.4, opacity: 0.7 }, Object.assign({ scale: 1.3, opacity: 0, duration: 0.6, ease: 'power2.out' }, NR), at + 0.72);
       if (m.word !== undefined) {
         tl.fromTo(callWords[m.word], { opacity: 0, y: 10 }, Object.assign({ opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' }, NR), at + 0.7)
@@ -390,7 +564,6 @@
     const callName = $('.steps__name');
     let lastIdx = -2;
     let celebrated = false;
-    let stepsST = null;
     tl.eventCallback('onUpdate', () => {
       const t = tl.time();
       const idx = Math.max(-1, Math.min(moves.length - 1, Math.floor((t - T0 + 0.3) / STEP)));
@@ -406,26 +579,51 @@
       }
       if (t > TEND + 0.6 && !celebrated) {
         celebrated = true;
-        if (!reduce && stepsST && stepsST.isActive) {
-          petals.burst(window.innerWidth * 0.5, window.innerHeight * 0.42, 22, { power: 8, lift: 4 });
-        }
+        if (!reduce && here) petals.burst(window.innerWidth * 0.5, window.innerHeight * 0.42, 22, { power: 8, lift: 4 });
       }
       if (t < TEND) celebrated = false;
     });
-    stepsST = ScrollTrigger.create({
-      trigger: '.steps__pin',
-      start: 'top top',
-      end: () => '+=' + window.innerHeight * 5.4,
-      pin: true,
-      scrub: 0.7,
-      animation: tl,
-      invalidateOnRefresh: true,
+
+    /* where the timeline comes to rest at each stop */
+    const REST = [T0 + 3 * STEP + 0.92, TEND + 1.4];
+    const scene = $('.steps');
+    let here = false;
+    let stop = 0;
+    let run = null;
+    const dance = (i, wait = 0) => {
+      if (run) run.kill();
+      if (reduce) return tl.time(REST[i]);
+      run = gsap.timeline({ delay: wait });
+      const from = i ? REST[i - 1] : 0;
+      let t = tl.time();
+      if (t < from - 0.05 || t > REST[i] + 0.05) {
+        /* scrolled on before the first half finished, or came back up: catch up briskly */
+        const to = t < from ? from : REST[i];
+        run.to(tl, { time: to, duration: 0.5, ease: 'power2.inOut' });
+        t = to;
+      }
+      if (REST[i] - t > 0.05) run.to(tl, { time: REST[i], duration: (REST[i] - t) / RATE, ease: 'none' });
+    };
+    watchers.push((vh) => {
+      const box = scene.getBoundingClientRect();
+      const inView = box.top < vh * 0.45 && box.bottom > vh * 0.55;
+      if (inView && !here) {
+        here = true;
+        stop = Math.round(stopPosition(scene, 2));
+        dance(stop, 0.35);
+      } else if (!inView && here && (box.top > vh * 0.9 || box.bottom < vh * 0.1)) {
+        here = false;
+        if (run) run.kill();
+        if (box.top > 0) tl.time(0); // left upwards: start afresh next time
+      }
+      if (!here) return;
+      const next = nextStop(stop, stopPosition(scene, 2), 1);
+      if (next !== stop) dance((stop = next));
     });
-    scenes.push({ st: stepsST, tl, times: () => [0, T0 - 0.15, ...moves.map((m, i) => T0 + i * STEP + 0.95), TEND + 1.25] });
   })();
 
   /* ------------------------------------------------------------------------
-     4. IT LOVES YOU BACK — a giant daisy turns, petal by petal
+     4. IT LOVES YOU BACK — a giant daisy turns: body, mind, heart
      ------------------------------------------------------------------------ */
   (function love() {
     const reasons = $$('.reason');
@@ -435,7 +633,7 @@
     const R = core + len + 10;
     let petalsSvg = '';
     for (let i = 0; i < P; i++) {
-      const a = (360 / P) * i;
+      const a = -(360 / P) * i;
       const labelled = i % 2 === 0;
       const L = labelled ? len : len * 0.9;
       const label = labelled
@@ -462,52 +660,47 @@
     const labelled = $$('.love__daisy .petal--label');
     const daisy = $('.love__daisy');
     const meter = $('.love__meter span');
-    const rotFor = (i) => -90 - i * 40;
+    const groups = $$('.group');
     const ON = '#f3d2e1';
-    let current = 0;
     const paint = (i, on) => {
       $$('path', labelled[i])[0].setAttribute('fill', on ? ON : 'url(#lovePetal)');
       gsap.to(labelled[i], { scale: on ? 1.05 : 1, svgOrigin: '0 0', duration: on ? 1 : 0.6, ease: on ? 'expo.out' : 'power2.out' });
     };
-    const show = (i) => {
-      if (i === current) return;
-      const dir = i > current ? 1 : -1;
-      gsap.to(reasons[current], { opacity: 0, y: -24 * dir, duration: 0.4, ease: 'power2.in', overwrite: true });
-      gsap.fromTo(reasons[i], { opacity: 0, y: 30 * dir }, { opacity: 1, y: 0, duration: 0.8, delay: 0.15, ease: 'expo.out', overwrite: true });
-      paint(current, false);
-      paint(i, true);
-      current = i;
+    const petalsOf = (k) => [k * 3, k * 3 + 1, k * 3 + 2];
+    let shown = 0;
+    const show = (k) => {
+      if (k === shown) return;
+      const dir = k > shown ? 1 : -1;
+      groups.forEach((g, i) => i !== k && gsap.to(g, { opacity: 0, y: -20 * dir, duration: 0.25, ease: 'power2.in', overwrite: true }));
+      gsap.fromTo(groups[k], { opacity: 0, y: 26 * dir }, { opacity: 1, y: 0, duration: 0.7, delay: 0.18, ease: 'expo.out', overwrite: true });
+      petalsOf(shown).forEach((i) => paint(i, false));
+      petalsOf(k).forEach((i) => paint(i, true));
+      shown = k;
     };
-    paint(0, true);
+    petalsOf(0).forEach((i) => paint(i, true));
 
-    gsap.fromTo(daisy, { rotation: 30, scale: 0.7 }, {
-      rotation: rotFor(0),
-      scale: 1,
-      ease: 'none',
-      scrollTrigger: { trigger: '.love', start: 'top bottom', end: 'top top', scrub: 0.8 },
+    /* the turn follows your scroll directly, so it answers from the first pixel */
+    const scene = $('.love');
+    const wide = window.matchMedia('(min-width: 1001px)');
+    const turnTo = gsap.quickTo(daisy, 'rotation', { duration: reduce ? 0.01 : 0.5, ease: 'power2.out' });
+    const angle = (f) => (wide.matches ? -90 : 0) + (f * 3 + 1) * 40; // the middle petal of each three points at the words
+    gsap.set(daisy, { rotation: angle(0) - 50 });
+    watchers.push((vh) => {
+      const box = scene.getBoundingClientRect();
+      if (box.top > vh || box.bottom < 0) return;
+      const f = stopPosition(scene, groups.length);
+      turnTo(angle(f) - 50 * clamp(box.top / vh));
+      gsap.set(meter, { scaleX: (f + 1) / groups.length });
+      show(nextStop(shown, f, groups.length - 1, 0.25));
     });
-    const tl = gsap.timeline({
-      onUpdate: () => {
-        const rot = gsap.getProperty(daisy, 'rotation');
-        show(Math.max(0, Math.min(N - 1, Math.round((-90 - rot) / 40))));
-      },
-    });
-    const HOLD = 0.7; // each petal rests in place for a stretch of scroll
-    const loveTimes = [0.25];
-    tl.to({}, { duration: 0.5 });
-    for (let i = 1; i < N; i++) {
-      tl.fromTo(daisy, { rotation: rotFor(i - 1) }, { rotation: rotFor(i), duration: 1, ease: 'power2.inOut', immediateRender: false }).to({}, { duration: HOLD });
-      loveTimes.push(0.5 + (i - 1) * (1 + HOLD) + 1 + HOLD / 2);
-    }
-    tl.fromTo(meter, { scaleX: 1 / N }, { scaleX: 1, duration: tl.duration(), ease: 'none', immediateRender: false }, 0);
-    const loveST = ScrollTrigger.create({ trigger: '.love__pin', start: 'top top', end: () => '+=' + window.innerHeight * 4.6, pin: true, scrub: 0.8, animation: tl });
-    scenes.push({ st: loveST, tl, times: () => loveTimes });
-
-    gsap.from('.love__text > *:not(.love__reasons)', { y: 40, opacity: 0, stagger: 0.1, duration: 1.2, scrollTrigger: { trigger: '.love', start: 'top 60%' } });
+    reveal('.love', '.love__text > *:not(.love__reasons)', { y: 40, opacity: 0 }, 40);
   })();
 
+  let tuesdayIsDark = () => false;
+
   /* ------------------------------------------------------------------------
-     5. A TUESDAY AT THE PIER — sideways, while the sun goes down
+     5. A TUESDAY IN FULHAM — sideways, while the sun goes down
+     (On small screens it simply reads down the page.)
      ------------------------------------------------------------------------ */
   (function tuesday() {
     const pin = $('.tuesday__pin');
@@ -524,37 +717,11 @@
     const sun = $('.tuesday__sun');
     sun.innerHTML = '<span class="tuesday__sun-red"></span>';
 
-    const dist = () => Math.max(0, track.scrollWidth - window.innerWidth);
-    const scrollLen = () => dist() * 1.15;
     const fmt = (p) => {
       const mins = Math.round(30 + 75 * p);
       return `${7 + Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}`;
     };
-    let lastClock = '';
-    const move = gsap.to(track, {
-      x: () => -dist(),
-      ease: 'none',
-      onUpdate: function () {
-        const t = fmt(this.progress());
-        if (t !== lastClock) clock.textContent = lastClock = t;
-      },
-      scrollTrigger: { trigger: pin, start: 'top top', end: () => '+=' + scrollLen(), pin: true, scrub: 0.8, invalidateOnRefresh: true },
-    });
-
-    scenes.push({
-      st: move.scrollTrigger,
-      beatsAbs: () => {
-        const st = move.scrollTrigger;
-        const d = dist() || 1;
-        const progress = [0];
-        $$('.panel:not(.panel--intro)', track).forEach((p) => {
-          progress.push(Math.min(1, Math.max(0, (p.offsetLeft + p.offsetWidth / 2 - window.innerWidth / 2) / d)));
-        });
-        return progress.map((pr) => st.start + pr * (st.end - st.start));
-      },
-    });
-
-    gsap.timeline({ scrollTrigger: { trigger: '.tuesday', start: 'top top', end: () => '+=' + scrollLen(), scrub: 0.8, invalidateOnRefresh: true } })
+    const dusk = gsap.timeline({ paused: true })
       .to(pin, { keyframes: { backgroundColor: ['#f4f1ea', '#f3e5e4', '#ecccd6', '#c99abb', '#7e5276', '#3a2538', '#24172a'], easeEach: 'none' }, ease: 'none', duration: 1 }, 0)
       .to(pin, { color: '#f3ebee', duration: 0.05, ease: 'none' }, 0.62)
       .to(sun, { top: '130%', left: '44%', duration: 1, ease: 'power1.in' }, 0)
@@ -562,14 +729,59 @@
       .to(stars, { opacity: 1, duration: 0.3, ease: 'none' }, 0.7)
       .to('.tuesday__progress span', { scaleX: 1, duration: 1, ease: 'none' }, 0);
 
-    /* ink drawings draw themselves as each panel slides in */
-    $$('.panel:not(.panel--intro)').forEach((panel) => {
-      const lines = $$('.ln', panel);
-      gsap.set(lines, { strokeDasharray: 1, strokeDashoffset: reduce ? 0 : 1 });
-      const tl = gsap.timeline({ scrollTrigger: { trigger: panel, containerAnimation: move, start: 'left 85%', toggleActions: 'play none none reverse' } });
-      tl.to(lines, { strokeDashoffset: 0, duration: 1.8, ease: 'power2.inOut', stagger: 0.05 }, 0)
-        .from($$(':scope > :not(.panel__art)', panel), { y: 40, opacity: 0, duration: 1.2, stagger: 0.08, ease: 'expo.out' }, 0.2);
+    /* ink drawings draw themselves as each panel arrives */
+    const panels = $$('.panel:not(.panel--intro)').map((el) => {
+      const lines = $$('.ln', el);
+      gsap.set(lines, { strokeDasharray: 1, strokeDashoffset: 1 });
+      const draw = gsap.timeline({ paused: true })
+        .to(lines, { strokeDashoffset: 0, duration: 1.5, ease: 'power2.inOut', stagger: 0.04 }, 0)
+        .from($$(':scope > :not(.panel__art)', el), { y: 40, opacity: 0, duration: 1, stagger: 0.06, ease: 'expo.out' }, 0.1);
+      return { el, draw, seen: false };
     });
+    const drawPanel = (p) => {
+      p.seen = true;
+      reduce ? p.draw.progress(1) : p.draw.play();
+    };
+
+    /* three stops: the start, the first three moments, the last three */
+    const scene = $('.tuesday');
+    const wide = window.matchMedia('(min-width: 1001px)');
+    const state = { p: 0 };
+    let slide = null;
+    let goal = -1;
+    const draw = () => {
+      const dist = track.scrollWidth - window.innerWidth;
+      gsap.set(track, { x: -state.p * dist });
+      dusk.progress(state.p);
+      const t = fmt(state.p);
+      if (clock.textContent !== t) clock.textContent = t;
+    };
+    watchers.push((vh) => {
+      const box = scene.getBoundingClientRect();
+      if (box.top > vh || box.bottom < 0) return;
+      if (!wide.matches) {
+        panels.forEach((p) => !p.seen && p.el.getBoundingClientRect().top < vh * 0.8 && drawPanel(p));
+        return;
+      }
+      const dist = track.scrollWidth - window.innerWidth;
+      const at = [0, panels[0].el.offsetLeft / dist, 1];
+      const f = stopPosition(scene, 3);
+      const i = Math.min(1, Math.floor(f));
+      const p = at[i] + (at[i + 1] - at[i]) * (f - i);
+      if (Math.abs(p - goal) > 0.0005) {
+        goal = p;
+        if (slide) slide.kill();
+        slide = gsap.to(state, { p, duration: reduce ? 0.01 : 0.45, ease: 'power2.out', onUpdate: draw });
+      }
+      panels.forEach((q) => !q.seen && box.top < vh * 0.5 && q.el.offsetLeft - p * dist < window.innerWidth * 0.85 && drawPanel(q));
+    });
+    const layout = () => {
+      if (wide.matches) draw();
+      else gsap.set([pin, track], { clearProps: 'all' });
+    };
+    wide.addEventListener('change', layout);
+    window.addEventListener('resize', layout);
+    tuesdayIsDark = () => (wide.matches ? state.p > 0.62 : scene.getBoundingClientRect().top < -scene.offsetHeight * 0.55);
     gsap.to('.panel [data-art="record"] .spin', { rotation: 360, svgOrigin: '0 0', duration: 8, repeat: -1, ease: 'none' });
   })();
 
@@ -580,8 +792,13 @@
     const section = $('.hoedown');
     const ball = new BD.DiscoBall($('.hoedown__disco'));
     ball.spin = 0.0028;
-    ScrollTrigger.create({ trigger: section, start: 'top 85%', end: 'top 5%', scrub: 0.8, onUpdate: (s) => (ball.drop = s.progress) });
-    if (lenis) lenis.on('scroll', (l) => (ball.boost = Math.min(0.04, Math.abs(l.velocity) * 0.0015)));
+    const lower = gsap.quickTo(ball, 'drop', { duration: 0.8, ease: 'power2.out' });
+    watchers.push((vh, moved) => {
+      const top = section.getBoundingClientRect().top;
+      if (top > vh * 1.2) return;
+      lower(clamp((vh * 0.85 - top) / (vh * 0.8)));
+      ball.boost = Math.min(0.04, Math.abs(moved) * 0.0015);
+    });
 
     const svg = $('.hoedown__lights');
     const build = () => {
@@ -617,14 +834,8 @@
 
     const title = splitChars($('.hoedown__title'));
     gsap.set(title, { yPercent: 110 });
-    ScrollTrigger.create({ trigger: '.hoedown__title', start: 'top 82%', once: true, onEnter: () => rise(title, { duration: 1.8, stagger: 0.06 }) });
-    gsap.from(['.hoedown .label', '.hoedown__lede', '.hcol', '.hoedown__inner .btn'], {
-      y: 40,
-      opacity: 0,
-      stagger: 0.1,
-      duration: 1.2,
-      scrollTrigger: { trigger: '.hoedown__lede', start: 'top 88%' },
-    });
+    once('.hoedown__title', () => rise(title, { duration: reduce ? 0.01 : 1.8, stagger: 0.06 }), 18);
+    reveal('.hoedown__lede', ['.hoedown .label', '.hoedown__lede', '.hcol', '.hoedown__inner .btn'], { y: 40, opacity: 0 }, 8);
   })();
 
   /* ------------------------------------------------------------------------
@@ -633,26 +844,14 @@
   (function visit() {
     const chars = $$('.visit__title [data-split]').flatMap(splitChars);
     gsap.set(chars, { yPercent: 110 });
-    ScrollTrigger.create({ trigger: '.visit__title', start: 'top 85%', once: true, onEnter: () => rise(chars, { stagger: 0.05 }) });
+    once('.visit__title', () => rise(chars, { stagger: 0.05, duration: reduce ? 0.01 : 1.5 }), 15);
 
     const card = $$('.card');
-    gsap.fromTo(card, { rotationX: 16, y: 90, opacity: 0, transformOrigin: '50% 100%' }, {
-      stagger: 0.08,
-      rotationX: 0,
-      y: 0,
-      opacity: 1,
-      ease: 'none',
-      scrollTrigger: { trigger: '.card-wrap', start: 'top 95%', end: 'top 45%', scrub: 0.8 },
-    });
+    reveal('.card-wrap', card, { rotationX: 14, y: 80, opacity: 0, transformOrigin: '50% 100%', duration: 1.4, ease: 'expo.out' }, 12);
 
     const seal = $('.card__seal');
     gsap.set(seal, { scale: 1.8, opacity: 0, rotation: 8 });
-    ScrollTrigger.create({
-      trigger: '.card-wrap',
-      start: 'top 38%',
-      once: true,
-      onEnter: () => gsap.to(seal, { scale: 1, opacity: 1, rotation: -12, duration: 0.7, ease: 'power4.in' }),
-    });
+    once('.card__brand', () => gsap.to(seal, { scale: 1, opacity: 1, rotation: -12, duration: 0.7, delay: 0.7, ease: 'power4.in' }), 25);
 
     if (fine) {
       card.forEach((c) => {
@@ -670,12 +869,11 @@
       });
     }
 
-    gsap.from(['.getting', '.faq'], { y: 50, opacity: 0, stagger: 0.15, duration: 1.2, scrollTrigger: { trigger: '.visit__grid', start: 'top 85%' } });
+    reveal('.visit__grid', ['.getting', '.faq'], { y: 50, opacity: 0, stagger: 0.15 });
     $$('.faq details').forEach((d) => {
       const p = $('p', d);
       d.addEventListener('toggle', () => {
         if (d.open && !reduce) gsap.fromTo(p, { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: 0.6 });
-        setTimeout(() => ScrollTrigger.refresh(), 50);
       });
     });
   })();
@@ -691,180 +889,9 @@
       greens: ['#3c4229', '#475033', '#525c3a', '#353b25'],
       flowerScale: 1,
     });
-    ScrollTrigger.create({
-      trigger: '.footer',
-      start: 'top 70%',
-      once: true,
-      onEnter: () => meadow.ready.then(() => (reduce ? meadow.grown() : meadow.grow())),
-    });
-    gsap.from('.footer__giant > *', { yPercent: 60, opacity: 0, stagger: 0.12, duration: 1.6, ease: 'expo.out', scrollTrigger: { trigger: '.footer__giant', start: 'top 95%' } });
-    gsap.from('.footer__top > *', { y: 40, opacity: 0, stagger: 0.12, duration: 1.2, scrollTrigger: { trigger: '.footer', start: 'top 75%' } });
-  })();
-
-  /* ------------------------------------------------------------------------
-     Scene control
-     Pinned scenes are made of "beats" (each grapevine count, each petal,
-     each Tuesday panel). Inside them:
-       - one wheel or trackpad gesture moves you at most one beat, so a hard
-         flick can't fly past a slide (keep pushing and it lets you through
-         after about a second);
-       - when you stop, the page settles on the beat you were heading for,
-         so you never end up stranded half-way between two;
-       - arrow keys, Page Up/Down and space step beat by beat.
-     Everything outside the scenes scrolls freely.
-     ------------------------------------------------------------------------ */
-  (function sceneControl() {
-    let zones = [];
-    const build = () => {
-      zones = scenes
-        .map((sc) => {
-          const st = sc.st;
-          if (!st) return null;
-          let beats = sc.beatsAbs ? sc.beatsAbs() : sc.times().map((t) => st.start + (t / sc.tl.duration()) * (st.end - st.start));
-          beats = beats.map(Math.round).sort((a, b) => a - b).filter((b, i, a) => i === 0 || b - a[i - 1] > 30);
-          return { start: st.start, end: st.end, lead: st.start - window.innerHeight * 0.4, beats };
-        })
-        .filter(Boolean)
-        .sort((a, b) => a.start - b.start);
-    };
-    build();
-    ScrollTrigger.addEventListener('refresh', build);
-
-    const zoneAt = (y) => zones.find((z) => y >= z.lead && y <= z.end + 2);
-    const nearest = (arr, y) => arr.reduce((best, b) => (Math.abs(b - y) < Math.abs(best - y) ? b : best), arr[0]);
-    const getY = () => (lenis ? lenis.scroll : window.scrollY);
-    const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-
-    let settling = false;
-    let settleTimer = 0;
-    const goTo = (y) => {
-      settling = true;
-      clearTimeout(settleTimer);
-      settleTimer = setTimeout(() => (settling = false), 1600);
-      if (lenis) {
-        const dur = Math.min(1.1, Math.max(0.5, (Math.abs(y - getY()) / window.innerHeight) * 0.9));
-        lenis.scrollTo(y, { duration: dur, easing: ease, onComplete: () => (settling = false) });
-      } else {
-        window.scrollTo(0, y);
-        settling = false;
-      }
-    };
-
-    /* settle on a beat once scrolling stops */
-    let lastDir = 1;
-    let idle = 0;
-    const settle = () => {
-      if (settling || autoScrolling || (lenis && lenis.isTouching)) return;
-      const y = getY();
-      const z = zoneAt(y);
-      if (!z) return;
-      const b = z.beats;
-      let target;
-      if (y < b[0]) {
-        target = lastDir > 0 ? b[0] : undefined; // lock into a scene as you arrive
-      } else {
-        const n = nearest(b, y);
-        if (Math.abs(n - y) < 3) return;
-        const i = b.indexOf(n);
-        const tol = ((b[Math.min(b.length - 1, i + 1)] - b[Math.max(0, i - 1)]) / 2 || window.innerHeight) * 0.16;
-        target = lastDir > 0 ? b.find((v) => v >= y - tol) : [...b].reverse().find((v) => v <= y + tol);
-      }
-      if (target !== undefined && Math.abs(target - y) > 2) goTo(target);
-    };
-    const onScroll = () => {
-      clearTimeout(idle);
-      idle = setTimeout(settle, lenis ? 140 : 200);
-    };
-    let lastInput = 0;
-    if (lenis) {
-      lenis.on('scroll', (l) => {
-        if (l.direction) lastDir = l.direction;
-        /* the smooth-scroll easing has a long, near-invisible tail: settle as
-           soon as we're crawling (< 0.8px a frame) and you've let go */
-        if (!settling && !autoScrolling && Math.abs(l.velocity) < 0.8 && performance.now() - lastInput > 120 && !l.isTouching) {
-          clearTimeout(idle);
-          settle();
-          return;
-        }
-        onScroll();
-      });
-    } else {
-      let py = window.scrollY;
-      window.addEventListener('scroll', () => {
-        lastDir = window.scrollY >= py ? 1 : -1;
-        py = window.scrollY;
-        onScroll();
-      }, { passive: true });
-    }
-    window.addEventListener('touchstart', () => (settling = false), { passive: true });
-    window.addEventListener('touchmove', () => (lastInput = performance.now()), { passive: true });
-
-    /* at most one beat per wheel / trackpad gesture */
-    const g = { dir: 0, t: 0, ad: 0, from: 0, press: 0 };
-    scrollGuard = (e) => {
-      settling = false;
-      autoScrolling = false;
-      lastInput = performance.now();
-      const ev = e.event;
-      if (!lenis || !ev || !/wheel/.test(ev.type) || !zones.length) return true;
-      const d = e.deltaY;
-      if (!d) return true;
-      const dir = d > 0 ? 1 : -1;
-      const now = performance.now();
-      const ad = Math.abs(d);
-      const fresh = now - g.t > 140 || dir !== g.dir || (ad > 14 && ad > g.ad * 2.2 && g.ad < 10);
-      g.t = now;
-      g.ad = ad;
-      const all = zones.flatMap((z) => z.beats);
-      if (fresh) {
-        g.dir = dir;
-        /* measure from wherever you're already headed, rounded to a beat if
-           you're (nearly) resting on one */
-        const tgt0 = lenis.targetScroll;
-        const pos = dir > 0 ? Math.max(lenis.animatedScroll, tgt0) : Math.min(lenis.animatedScroll, tgt0);
-        const near = all.length ? nearest(all, pos) : pos;
-        g.from = Math.abs(near - pos) < 40 ? near : pos;
-        g.press = 0;
-      }
-      const ahead = dir > 0 ? all.filter((b) => b > g.from + 4) : all.filter((b) => b < g.from - 4);
-      if (!ahead.length) return true;
-      const ceil = dir > 0 ? Math.min(...ahead) : Math.max(...ahead);
-      const tgt = lenis.targetScroll;
-      if (dir > 0 ? tgt + d <= ceil : tgt + d >= ceil) return true;
-      e.deltaY = ceil - tgt;
-      if (ad > 4) {
-        g.press = g.press || now;
-        if (now - g.press > 950) {
-          g.from = ceil; // still pushing: let them through to the next beat
-          g.press = 0;
-        }
-      }
-      if (Math.abs(e.deltaY) < 0.5) {
-        if (ev.cancelable) ev.preventDefault();
-        return false;
-      }
-      return true;
-    };
-
-    /* keyboard: step through a scene one beat at a time */
-    window.addEventListener('keydown', (ev) => {
-      if (ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey) return;
-      const a = document.activeElement;
-      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
-      if (ev.key === ' ' && a && a.closest && a.closest('a, button, summary')) return;
-      const down = ev.key === 'ArrowDown' || ev.key === 'PageDown' || (ev.key === ' ' && !ev.shiftKey);
-      const up = ev.key === 'ArrowUp' || ev.key === 'PageUp' || (ev.key === ' ' && ev.shiftKey);
-      if (!down && !up) return;
-      const y = getY();
-      const z = zoneAt(y + (down ? 4 : -4));
-      if (!z) return;
-      const target = down ? z.beats.find((v) => v > y + 4) : [...z.beats].reverse().find((v) => v < y - 4);
-      if (target === undefined) return;
-      ev.preventDefault();
-      goTo(target);
-    });
-
-    window.BD.scenes = () => zones;
+    once('.footer', () => meadow.ready.then(() => (reduce ? meadow.grown() : meadow.grow())), 30);
+    reveal('.footer__giant', '.footer__giant > *', { yPercent: 60, opacity: 0, stagger: 0.12, duration: 1.6, ease: 'expo.out' }, 0);
+    reveal('.footer', '.footer__top > *', { y: 40, opacity: 0, stagger: 0.12 }, 25);
   })();
 
   /* ------------------------------------------------------------------------
@@ -872,39 +899,27 @@
      ------------------------------------------------------------------------ */
   (function nav() {
     const navEl = $('.nav');
-    const dark = (on) => navEl.classList.toggle('is-dark', on);
-    ['.hoedown', '.footer'].forEach((sel) =>
-      ScrollTrigger.create({ trigger: sel, start: 'top 40px', end: 'bottom 40px', onToggle: (st) => dark(st.isActive) })
-    );
-    const tue = ScrollTrigger.getAll().find((st) => st.pin === $('.tuesday__pin'));
-    if (tue) {
-      ScrollTrigger.create({
-        trigger: '.tuesday',
-        start: () => tue.start + (tue.end - tue.start) * 0.62,
-        end: () => tue.end + window.innerHeight,
-        onToggle: (st) => dark(st.isActive),
+    const links = $$('.nav__links a').map((a) => ({ a, sec: $(a.getAttribute('href')) })).filter((l) => l.sec);
+    const under = (sel) => {
+      const r = $(sel).getBoundingClientRect();
+      return r.top < 40 && r.bottom > 40;
+    };
+    watchers.push((vh, moved) => {
+      /* a small deadband, so the settle at the end of a swipe doesn't flicker it */
+      if (lastScroll < vh * 0.8) navEl.classList.remove('is-hidden');
+      else if (Math.abs(moved) > 3) navEl.classList.toggle('is-hidden', moved > 0);
+      navEl.classList.toggle('is-dark', under('.hoedown') || under('.footer') || (under('.tuesday') && tuesdayIsDark()));
+      links.forEach(({ a, sec }) => {
+        const r = sec.getBoundingClientRect();
+        a.classList.toggle('is-active', r.top < vh * 0.5 && r.bottom > vh * 0.5);
       });
-    }
-    let lastY = 0;
-    ScrollTrigger.create({
-      start: 0,
-      end: 'max',
-      onUpdate: (self) => {
-        const y = self.scroll();
-        navEl.classList.toggle('is-hidden', y > lastY && y > window.innerHeight * 0.8);
-        lastY = y;
-      },
-    });
-    $$('.nav__links a').forEach((a) => {
-      const sec = $(a.getAttribute('href'));
-      if (sec) ScrollTrigger.create({ trigger: sec, start: 'top 50%', end: 'bottom 50%', onToggle: (s) => a.classList.toggle('is-active', s.isActive) });
     });
   })();
 
-  fontsLoaded.then(() => ScrollTrigger.refresh());
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   window.scrollTo(0, 0);
+  look();
   runLoader();
 
-  window.BD.lenis = lenis;
   window.BD.petals = petals;
 })();
